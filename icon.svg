@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
-  <path fill="#5676E7" d="M5 13.5h4.5v3.8q0 4-4 5.6L4.6 21q2.4-1.2 2.4-3H5zm6.5 0H16v3.8q0 4-4 5.6l-.9-1.9q2.4-1.2 2.4-3h-2z"/>
-  <g stroke="url(#dsh-session-mention-icon)" stroke-width="2.4" stroke-linecap="round">
-    <path d="M19 18h.5q2 0 3.4-2l3.2-4.3M19.5 18q2 0 3.4 2l3.2 4.3"/>
-    <circle cx="27.75" cy="9.5" r="2.75"/>
-    <circle cx="27.75" cy="26.5" r="2.75"/>
+  <path fill="#5676E7" d="M9.25 13.25H6v-2.8q0-2.9 3.15-4.1l.7 1.5q-1.7.85-1.7 2.15h1.1zm5.25 0h-3.25v-2.8q0-2.9 3.15-4.1l.7 1.5q-1.7.85-1.7 2.15h1.1z"/>
+  <g stroke="url(#dsh-session-mention-icon)" stroke-width="2.2" stroke-linecap="round">
+    <path d="M7.5 18h7q2.6 0 4.6-1.9l5.5-5.3M14.5 18q2.6 0 4.6 1.9l5.5 5.3"/>
+    <circle cx="26.5" cy="9" r="2.6"/>
+    <circle cx="26.5" cy="27" r="2.6"/>
   </g>
   <defs>
     <linearGradient id="dsh-session-mention-icon" x1="22" y1="9" x2="14" y2="28" gradientUnits="userSpaceOnUse">

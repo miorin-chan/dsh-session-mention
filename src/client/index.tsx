@@ -63,11 +63,11 @@ function MentionButton({ sessionId, useWorkspaceAccess, t, mention, workspace }:
     {state === 'done' ? <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path d="M2 8l4 4 8-8" stroke="currentColor" strokeWidth="1.4" />
     </svg> : <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path fill="currentColor" d="M.5 5.5H3v2.1q0 2.2-2.2 3.1l-.5-1.05Q1.6 9 1.6 8H.5zm3.75 0h2.5v2.1q0 2.2-2.2 3.1l-.5-1.05Q5.35 9 5.35 8h-1.1z" />
+      <path fill="currentColor" d="M3.35 6H1.6V4.5q0-1.55 1.7-2.2l.36.8q-.92.45-.92 1.15h.61zm2.85 0H4.45V4.5q0-1.55 1.7-2.2l.36.8q-.92.45-.92 1.15h.61z" />
       <g stroke="currentColor" strokeLinecap="round">
-        <path d="M8.5 8h.25q1 0 1.8-1.1l1.9-2.65M8.75 8q1 0 1.8 1.1l1.9 2.65" />
-        <circle cx="13.35" cy="3" r="1.55" />
-        <circle cx="13.35" cy="13" r="1.55" />
+        <path d="M2.5 8.5h3.6q1.4 0 2.5-1.05l2.95-2.8M6.1 8.5q1.4 0 2.5 1.05l2.95 2.8" />
+        <circle cx="12.5" cy="3.75" r="1.35" />
+        <circle cx="12.5" cy="13.25" r="1.35" />
       </g>
     </svg>}
     {showTip && <span popover="manual" aria-hidden="true" ref={tip => {
