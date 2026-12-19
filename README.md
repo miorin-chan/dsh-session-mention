@@ -6,9 +6,10 @@ Click the branch with quotation marks beside Fork under a completed reply to ref
 ⌘-click on Mac or Ctrl-click elsewhere to collect several sessions in one draft.
 You decide when to send it.
 
-Click a blue session title in a sent message to return to the original chat.
-Once you send a message with the reference, the new chat’s title appears under the reply where you clicked the icon.
-Only you can see this link. Click the title to open the chat.
+Click ↙ below a sent message to return to the original chat or choose from several sources.
+You can also click a blue session title in the message.
+After you send the reference, the new chat’s title appears under the original reply.
+Only you can see this link. Click ↗ or the title to open the chat.
 If several chats are linked, expand the list to see them all.
 
 For DeepSeek Harness 0.3.0 starting with rc.4.

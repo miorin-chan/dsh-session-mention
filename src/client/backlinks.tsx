@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Arrow, LinkStyles } from './arrow'
 
 export const tail = 'conversation.chat.turnTail'
 type Tail = PropsRuntime<typeof tail> & PropsLocale<'dsh-session-mention'>
@@ -9,14 +10,14 @@ type Link = { message: string, target: SessionId }
 const empty: Link[] = []
 
 export const messages = {
-  zh: { openSource: '打开原会话「{title}」', before: '此对话已被「', after: '」引用', more: '共 {count} 个对话', less: '收起' },
-  en: { openSource: 'Open original chat “{title}”', before: 'Referenced in “', after: '”', more: '{count} chats total', less: 'Show less' },
-  ja: { openSource: '元のチャット「{title}」を開く', before: '「', after: '」で参照されました', more: '全 {count} 件', less: '閉じる' },
-  de: { openSource: 'Ursprünglichen Chat „{title}“ öffnen', before: 'Zitiert in „', after: '“', more: 'Insgesamt {count} Chats', less: 'Weniger anzeigen' },
-  es: { openSource: 'Abrir el chat original «{title}»', before: 'Citado en «', after: '»', more: '{count} chats en total', less: 'Ver menos' },
-  fr: { openSource: 'Ouvrir la discussion d’origine « {title} »', before: 'Cité dans « ', after: ' »', more: '{count} discussions au total', less: 'Réduire' },
-  pt: { openSource: 'Abrir a conversa original “{title}”', before: 'Citado em “', after: '”', more: '{count} conversas no total', less: 'Ver menos' },
-  ru: { openSource: 'Открыть исходный чат «{title}»', before: 'Упоминается в «', after: '»', more: 'Всего чатов: {count}', less: 'Свернуть' },
+  zh: { openSource: '打开原会话「{title}」', referenced: '被引用于', choose: '选择引用会话', more: '共 {count} 个会话', less: '收起' },
+  en: { openSource: 'Open original chat “{title}”', referenced: 'Referenced in', choose: 'Choose a referenced session', more: '{count} chats total', less: 'Show less' },
+  ja: { openSource: '元のチャット「{title}」を開く', referenced: '参照元セッション', choose: '参照セッションを選択', more: '全 {count} 件', less: '閉じる' },
+  de: { openSource: 'Ursprünglichen Chat „{title}“ öffnen', referenced: 'Zitiert in', choose: 'Referenzierte Sitzung wählen', more: 'Insgesamt {count} Chats', less: 'Weniger anzeigen' },
+  es: { openSource: 'Abrir el chat original «{title}»', referenced: 'Citado en', choose: 'Elegir sesión referenciada', more: '{count} chats en total', less: 'Ver menos' },
+  fr: { openSource: 'Ouvrir la discussion d’origine « {title} »', referenced: 'Cité dans', choose: 'Choisir une session référencée', more: '{count} discussions au total', less: 'Réduire' },
+  pt: { openSource: 'Abrir a conversa original “{title}”', referenced: 'Citado em', choose: 'Escolher sessão referenciada', more: '{count} conversas no total', less: 'Ver menos' },
+  ru: { openSource: 'Открыть исходный чат «{title}»', referenced: 'Упоминание в чате', choose: 'Выбрать исходную сессию', more: 'Всего чатов: {count}', less: 'Свернуть' },
 }
 
 function endpoint() {
@@ -117,39 +118,19 @@ function LinkList({ links, backlinks, sessionId, t, useSessions, useWorkspaces }
   const targets = links.map(link => byId[link.target]).filter(item => item && !item.blank && !archived.includes(item.id))
   const [first, ...others] = targets
   if (!first) return null
-  const title = (item: typeof first) => <button type="button" className="dsh-mention-link" key={item.id}
-    title={item.displayTitle} onClick={() => backlinks.open(item.id)}>{item.displayTitle}</button>
-  return <div className="dsh-mention-links" ref={root}>
-    <style href="dsh-mention-links" precedence="default">{styles}</style>
+  const row = (item: typeof first) => <button type="button" className="dsh-mention-jump" key={item.id}
+    title={item.displayTitle} onClick={() => backlinks.open(item.id)}>
+    <Arrow /><span>{t('referenced')} ·&nbsp;</span><span className="dsh-mention-link">{item.displayTitle}</span>
+  </button>
+  return <div className="dsh-mention-backlinks" ref={root}>
+    <LinkStyles />
     <div>
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M3.5 12.5l9-9m-7 0h7v7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span>{t('before')}</span>{title(first)}<span>{t('after')}</span>
+      {row(first)}
       {others.length > 0 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? t('less') : t('more', { count: targets.length })}
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 5 3 3 3-3" stroke="currentColor" fill="none" /></svg>
       </button>}
     </div>
-    {expanded && others.map(title)}
+    {expanded && others.map(row)}
   </div>
 }
-
-const styles = `
-.dsh-mention-links {
-  display: flex; flex-direction: column; align-items: flex-start; min-width: 0; margin-bottom: -10px;
-  color: var(--dsw-alias-label-tertiary); font-size: calc(12px + var(--dsh-content-font-delta, 0px)); line-height: 20px;
-}
-.dsh-mention-links > div { display: flex; align-items: center; max-width: 100%; white-space: nowrap; }
-.dsh-mention-links svg { flex: none; margin-inline-end: 4px; }
-.dsh-mention-links button {
-  color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; font: inherit;
-  border-radius: var(--dsw-radius-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.dsh-mention-links .dsh-mention-link { color: var(--dsw-alias-label-secondary); }
-.dsh-mention-links > button { margin-inline-start: 17px; max-width: calc(100% - 17px); }
-.dsh-mention-links button[aria-expanded] { margin-inline-start: 6px; flex: none; display: flex; align-items: center; }
-.dsh-mention-links button[aria-expanded=true] svg { transform: rotate(180deg); }
-.dsh-mention-links button:hover { text-decoration: underline; color: var(--dsw-alias-label-primary); }
-.dsh-mention-links button:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
-`

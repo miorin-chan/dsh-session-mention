@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { sourceOf, sourceRule } from '../src/client/sources.ts'
+import { sourceOf as resolve, sourceRule, sourcesOf } from '../src/client/sources.ts'
 
 const match = (text, labels, from = 0) => sourceRule.match(text, from, { read(key) {
   assert.equal(key, 'sessionLabels')
@@ -9,6 +9,7 @@ const match = (text, labels, from = 0) => sourceRule.match(text, from, { read(ke
 const message = (seq, referenceLabels, kind = 'user') => ({ kind, data: { seq, referenceLabels } })
 const recall = (seq, ...references) => ({ kind: 'context', data: { seq, source: { kind: 'session-reference', references } } })
 const store = (...nodes) => ({ values: () => nodes })
+const sourceOf = (chat, mention) => resolve(sourcesOf(chat, mention.labels), mention)
 
 test('only confirmed mentions compete with the native session rule, using the longest matching label', () => {
   const labels = ['设计', '设计 @甲']
@@ -17,8 +18,10 @@ test('only confirmed mentions compete with the native session rule, using the lo
   assert.equal(match('@unknown', labels), undefined)
   const text = '🙂 @设计 @甲 和 @设计'
   const first = match(text, labels)
+  assert.equal(first.data.first, true)
   assert.equal(text.slice(first.start, first.end), '@设计 @甲')
   const last = match(text, labels, first.end)
+  assert.equal(last.data.first, false)
   assert.equal(text.slice(last.start, last.end), '@设计')
   assert.equal(match(text, labels, last.end), undefined)
 })
@@ -30,6 +33,16 @@ test('identical labels in separate messages resolve through their own adjacent r
   assert.equal(sourceOf(chat, match('@方案', a).data), 'first')
   assert.equal(sourceOf(chat, match('@方案', b).data), 'second')
   assert.equal(sourceOf(chat, match('@方案', ['方案']).data), undefined)
+})
+
+test('one summary arrow lists only the confirmed sources of the matching message in order', () => {
+  const labels = ['甲', '乙']
+  const chat = store(message(1, labels), recall(2, { label: '甲', sessionId: 'a' }, { label: '乙', sessionId: 'b' }),
+    message(3, ['甲']), recall(4, { label: '甲', sessionId: 'c' }))
+  assert.deepEqual(sourcesOf(chat, labels), [{ id: 'a', label: '甲' }, { id: 'b', label: '乙' }])
+  assert.deepEqual(sourcesOf(chat, ['甲', '乙']), [])
+  const text = '@甲 @乙 @甲'
+  assert.deepEqual([0, 3, 6].map(from => match(text, labels, from).data.first), [true, false, false])
 })
 
 test('same-title sessions in one message follow reference order, declining ambiguous repetitions', () => {

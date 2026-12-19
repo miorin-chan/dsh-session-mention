@@ -12,8 +12,8 @@ Abra o rascunho antes de atualizar ou fechar a página.
 Mesmo em uma resposta anterior, a referência aponta para a sessão inteira.
 Você pode editar o rascunho. O DSH só lê um trecho limitado quando você envia a mensagem.
 
-Clique no título azul da sessão em uma mensagem enviada para voltar à conversa original.
-Depois que você envia a mensagem com a referência,
+Clique em ↙ abaixo da mensagem enviada para voltar à conversa original ou escolher entre várias sessões.
+Você também pode clicar no título azul na mensagem. Depois que você envia a mensagem com a referência,
 o título da nova conversa aparece abaixo da resposta em que você clicou no ícone.
-Só você vê esse link. Clique no título para abrir a conversa.
+Só você vê esse link. Clique em ↗ ou no título para abrir a conversa.
 Se houver várias, você pode expandir a lista.

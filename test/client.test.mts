@@ -111,7 +111,7 @@ test('contributes one localized action after the other assistant actions and rel
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(messages.action && messages.hint.includes('{key}') && messages.done && messages.failed && meta.title && meta.description)
-    assert.ok(messages.before && messages.after && messages.more.includes('{count}') && messages.less)
+    assert.ok(messages.referenced && messages.choose && messages.more.includes('{count}') && messages.less)
     assert.ok(messages.openSource.includes('{title}'))
     assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
     const detail = await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')
