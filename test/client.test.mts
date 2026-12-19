@@ -8,7 +8,7 @@ import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-referenc
 const ns = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
 const tail = 'conversation.chat.turnTail'
-const inline = 'conversation.user.text.node'
+const userActions = 'conversation.chat.user-actions'
 const requests = []
 const require = createRequire(import.meta.url)
 let entry
@@ -47,7 +47,7 @@ function fixture() {
     addReferences([chip]) { occurrences.push(chip); return true },
   }
   const original = { notify: (...args) => notices.push(args) }
-  let labels, row, footer, forward, rule, selected = source, held = 0
+  let labels, row, footer, forward, selected = source, held = 0
   const listeners = new Set()
   const publish = () => listeners.forEach(fn => fn())
   const ctx = {
@@ -58,10 +58,9 @@ function fixture() {
       return () => { labels = undefined }
     } },
     slots: {
-      entriesOfSlot(name) { assert.equal(name, inline); return [{ options: { key: 'session', priority: 100 }, component() {} }] },
-      inject(name, install) { assert.ok([slot, tail, inline].includes(name)); return install() },
+      inject(name, install) { assert.ok([slot, tail, userActions].includes(name)); return install() },
       register(options) {
-        if (options.name === inline) { forward = options; return () => { forward = undefined } }
+        if (options.name === userActions) { forward = options; return () => { forward = undefined } }
         if (options.name === tail) { footer = options; return () => { footer = undefined } }
         row = options; return () => { row = undefined }
       },
@@ -77,7 +76,6 @@ function fixture() {
       },
     },
     conversation: { input: { for: id => id === source ? original : target } },
-    uiConversation: { userText: { register(value) { rule = value; return () => { rule = undefined } } } },
     uiWorkspace: { openSession(id) { selected = id }, async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' }, async openWorkspace(id, prepare) {
       assert.equal(id, 'project')
       prepare('blank')
@@ -92,11 +90,11 @@ function fixture() {
     ctx, source, summary, target, occurrences, notices, byId, positions, scope,
     run: (stay = false, id = source, message = 'reply') => mention(id, 'project', stay, 'failed', message),
     unload: () => effects.reverse().forEach(dispose => dispose()),
-    state: () => ({ labels, row, footer, forward, rule, selected, held, subscriptions: listeners.size }),
+    state: () => ({ labels, row, footer, forward, selected, held, subscriptions: listeners.size }),
   }
 }
 
-test('contributes one localized action after the other assistant actions and releases it on unload', async () => {
+test('registers localized user and assistant actions without owning user text and releases both on unload', async () => {
   const f = fixture()
   const { row, labels } = f.state()
   assert.equal(row.id, ns)
@@ -105,8 +103,9 @@ test('contributes one localized action after the other assistant actions and rel
   assert.ok(row.order > 20)
   assert.equal(f.state().footer.name, tail)
   assert.equal(f.state().footer.locale, ns)
-  assert.equal(f.state().forward.key, ns)
-  assert.equal(f.state().rule.id, ns)
+  assert.equal(f.state().forward.name, userActions)
+  assert.equal(f.state().forward.id, ns)
+  assert.equal(f.state().forward.locale, ns)
   assert.equal(Object.keys(labels).length, 8)
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
@@ -122,7 +121,6 @@ test('contributes one localized action after the other assistant actions and rel
   assert.equal(f.state().row, undefined)
   assert.equal(f.state().footer, undefined)
   assert.equal(f.state().forward, undefined)
-  assert.equal(f.state().rule, undefined)
   assert.equal(f.state().subscriptions, 0)
 })
 

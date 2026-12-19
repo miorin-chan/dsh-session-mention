@@ -12,8 +12,9 @@ Abre el borrador antes de recargar o cerrar la página.
 Incluso en respuestas anteriores, la referencia apunta a toda la sesión.
 Puedes editar el borrador. DSH solo lee un extracto limitado cuando envías el mensaje.
 
-Haz clic en ↙ debajo del mensaje enviado para volver al chat original o elegir entre varias sesiones.
-También puedes hacer clic en el título azul del mensaje. Cuando envíes un mensaje con la referencia,
+Haz clic en ↙ en la barra de herramientas del mensaje enviado para volver al chat original
+o elegir entre varias sesiones.
+Cuando envíes un mensaje con la referencia,
 verás el título del chat nuevo bajo la respuesta donde hiciste clic en el icono.
 Solo tú ves este enlace. Haz clic en ↗ o en el título para abrir el chat.
 Si hay varios, puedes desplegar la lista.

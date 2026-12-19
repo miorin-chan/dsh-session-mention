@@ -13,9 +13,8 @@ Auch bei älteren Antworten gilt der Verweis für die ganze Sitzung.
 Sie können den Entwurf bearbeiten.
 Erst beim Senden liest DSH einen begrenzten Auszug.
 
-Mit ↙ unter der gesendeten Nachricht kehren Sie zum ursprünglichen Chat zurück oder wählen
-eine von mehreren Sitzungen aus.
-Sie können auch auf den blauen Sitzungstitel in der Nachricht klicken.
+Mit ↙ in der Symbolleiste der gesendeten Nachricht kehren Sie zum ursprünglichen Chat
+zurück oder wählen eine von mehreren Sitzungen aus.
 Erst wenn Sie eine Nachricht mit dem Verweis senden, erscheint der Titel des neuen Chats unter der Antwort,
 bei der Sie auf das Symbol geklickt haben.
 Nur Sie sehen diesen Link. Klicken Sie auf ↗ oder den Titel, um den Chat zu öffnen.
