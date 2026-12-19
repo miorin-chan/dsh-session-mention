@@ -11,7 +11,7 @@ type SessionId = SessionSummary['id']
 function append(input: SessionInput, scope: Context, source: SessionSummary) {
   const { draft, draftRev, occurrences, claim } = input.state.getSnapshot()
   const suffix = `](${encodeSessionReferenceUri(source.id)})`
-  if (occurrences.some(item => item.source === 'reference' && item.appearance === 'session' && item.ref.endsWith(suffix))) return
+  if (occurrences.some(item => item.source === 'reference' && item.appearance === 'session' && item.ref.endsWith(suffix))) return false
   if (!input.canInsertReferences()) throw new Error('Draft is locked')
 
   // TokenSpan counts each chip as one character. DSH 0.3.0-rc.4 exposes quoted
@@ -30,9 +30,10 @@ function append(input: SessionInput, scope: Context, source: SessionSummary) {
   if (!input.addReferences([{ source: 'reference', ref, label, appearance: 'session', clipboardText: ref }])) {
     throw new Error('Draft refused session reference')
   }
+  return true
 }
 
-export function createMentionAction(ctx: Context, signal: AbortSignal) {
+export function createMentionAction(ctx: Context, signal: AbortSignal, remember: (source: SessionId, target: SessionId, message: string) => void) {
   // An unseen composer has no mounted persistence writer. Hold only its local
   // draft, without opening history, until the main view takes ownership.
   const drafts = new Map<SessionId, SessionReference>()
@@ -51,7 +52,7 @@ export function createMentionAction(ctx: Context, signal: AbortSignal) {
     drafts.clear()
   }, { once: true })
 
-  return async (source: SessionId, workspace: WorkspaceId, stay: boolean, failure: string) => {
+  return async (source: SessionId, workspace: WorkspaceId, stay: boolean, failure: string, message: string) => {
     let preparing = stay
     const prepare = (target: SessionId) => {
       signal.throwIfAborted()
@@ -59,7 +60,7 @@ export function createMentionAction(ctx: Context, signal: AbortSignal) {
       const summary = ctx.sessions.list.getSnapshot().byId[source]
       const binding = ctx.sessions.binding(target)
       if (!summary || !binding || target === source) throw new Error('Unavailable session')
-      append(ctx.conversation.input.for(binding.ctx), binding.ctx, summary)
+      if (append(ctx.conversation.input.for(binding.ctx), binding.ctx, summary)) remember(source, target, message)
     }
     try {
       if (!stay) {

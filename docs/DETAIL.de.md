@@ -12,3 +12,8 @@ Jede Sitzung erscheint einmal. Text, Anhänge und Verweise bleiben erhalten.
 Auch bei älteren Antworten gilt der Verweis für die ganze Sitzung.
 Sie können den Entwurf bearbeiten.
 Erst beim Senden liest DSH einen begrenzten Auszug.
+
+Erst wenn Sie eine Nachricht mit dem Verweis senden, erscheint der Titel des neuen Chats unter der Antwort,
+bei der Sie auf das Symbol geklickt haben.
+Nur Sie sehen diesen Link. Klicken Sie auf den Titel, um den Chat zu öffnen.
+Bei mehreren Chats können Sie die Liste aufklappen.

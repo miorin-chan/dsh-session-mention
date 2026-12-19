@@ -1,2 +1,142 @@
-/** Host half of `dsh-session-mention`; the Client module owns the behavior. */
-export function apply() {}
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-connection'
+import type { SessionEvent, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-session-query'
+import type {} from '@deepseek-ai/dsh-session-reference/types'
+import type {} from '@deepseek-ai/dsh-storage-domain'
+import { array, number, object, string } from 'zod'
+
+export const inject = ['connection', 'storageDomain', 'sessionQuery']
+
+const id = string().min(1).max(1024).refine(value => !!value.trim() && !value.includes('\0'))
+const anchor = object({ source: id, message: id })
+const input = anchor.extend({ target: id })
+const record = object({ anchors: array(anchor), sent: number().nullable() })
+const headers = { 'Cache-Control': 'no-store' }
+
+// DSH commits the resolved references immediately after their human message.
+// Only the first submission can consume an anchor from a new-chat draft.
+function settlement(event: SessionEvent) {
+  if (event.type === 'user/message' && event.surfaceOp === 'append' && event.data.source.kind === 'session-reference') {
+    return { sources: new Set(event.data.source.references.map(ref => ref.sessionId)), time: event.time }
+  }
+  if (event.type === 'step/end' || event.type === 'turn/end') return { sources: new Set<string>(), time: event.time }
+}
+
+export async function apply(ctx: Context) {
+  const domain = await ctx.storageDomain.open({
+    name: 'session_mention', version: 1, tables: { targets: { valueSchema: record } },
+  })
+  const targets = domain.table('targets')
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  // Serialize read-modify-write operations, including rapid clicks from different tabs.
+  let writes = Promise.resolve()
+  function enqueue(write: () => Promise<void>) {
+    const job = writes.then(write)
+    writes = job.catch(error => { if (!signal.aborted) ctx.logger.warn('Could not update session links', error) })
+    return job
+  }
+  ctx.effect(() => async () => {
+    lifetime.abort()
+    await writes
+    await domain.close()
+  })
+
+  async function settle(target: string, result: NonNullable<ReturnType<typeof settlement>>) {
+    const row = targets.get(target)
+    if (row?.sent !== null) return
+    const anchors = row.anchors.filter(item => result.sources.has(item.source))
+    if (anchors.length) await targets.put(target, { anchors, sent: result.time })
+    else await targets.delete(target)
+  }
+
+  const staging = new Set<string>()
+  ctx.on('session/event', (session, event) => {
+    if (event.type !== 'user/message' && event.type !== 'step/end' && event.type !== 'turn/end') return
+    if (!staging.has(session.id) && targets.get(session.id)?.sent !== null) return
+    const result = settlement(event)
+    if (result) void enqueue(() => settle(session.id, result))
+  })
+
+  // Recover a draft sent while the plugin was disabled, or while its POST was
+  // still in transit. Read just the opening step, not a long target's history.
+  async function openingStep(target: string) {
+    const observed = await ctx.sessionQuery.observeSession(target as SessionId, { signal, projectionMode: 'none' })
+    try {
+      const { data } = observed
+      for (let from = 0; from < data.seq; from += 32) {
+        signal.throwIfAborted()
+        const events = await data.readEvents(from as SessionLogOffset, Math.min(from + 32, data.seq) as SessionLogOffset)
+        for (const event of events) {
+          const result = settlement(event)
+          if (result) return result
+        }
+      }
+    } finally {
+      observed[Symbol.dispose]()
+    }
+  }
+
+  // Losing a live Session binding is not a deletion. Only prune against a
+  // complete catalog including cold sessions, never a filtered client list.
+  if (targets.size) void enqueue(async () => {
+    const known = new Set<string>((await ctx.sessionQuery.listSessions(signal)).map(item => item.header.id))
+    for (const [target, row] of targets.entries()) {
+      signal.throwIfAborted()
+      const anchors = row.anchors.filter(item => known.has(item.source))
+      if (!known.has(target) || !anchors.length) {
+        await targets.delete(target)
+        continue
+      }
+      if (anchors.length !== row.anchors.length) await targets.put(target, { ...row, anchors })
+      if (row.sent !== null) continue
+      try {
+        const result = await openingStep(target)
+        if (result) await settle(target, result)
+      } catch (error) {
+        if (!signal.aborted) ctx.logger.warn('Could not recover pending session reference', error)
+      }
+    }
+  })
+
+  // Exact Connection fetch routes are restricted to the profile owner.
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: '/api/session-mention', methods: ['GET', 'POST'], requestBody: 'buffered',
+    async fetch(request) {
+      if (request.method === 'POST') {
+        if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return new Response(null, { status: 415 })
+        const parsed = input.safeParse(await request.json().catch(() => null))
+        if (!parsed.success || parsed.data.target === parsed.data.source) return new Response(null, { status: 400 })
+        const { target, source, message } = parsed.data
+        staging.add(target)
+        try {
+          await enqueue(async () => {
+            const row = targets.get(target)
+            if (row && row.sent !== null && row.anchors.some(item => item.source === source)) return
+            // An unusually fast send may overtake one of several concurrent
+            // origin requests. Even a late origin must match the same first step.
+            const result = row?.sent === null ? undefined : await openingStep(target)
+            if (result && !result.sources.has(source)) return
+            if (row && row.sent !== null && !result) return
+            const anchors = (row?.anchors ?? []).filter(item => item.source !== source)
+            await targets.put(target, { anchors: [...anchors, { source, message }], sent: result?.time ?? null })
+          })
+        } finally {
+          staging.delete(target)
+        }
+        return new Response(null, { status: 204 })
+      }
+      const source = new URL(request.url).searchParams.get('source')
+      if (!source) return new Response(null, { status: 400 })
+      await writes
+      const links = []
+      for (const [target, row] of targets.entries()) {
+        if (row.sent === null) continue
+        const item = row.anchors.find(item => item.source === source)
+        if (item) links.push({ target, message: item.message, time: row.sent })
+      }
+      return Response.json(links.sort((a, b) => b.time - a.time), { headers })
+    },
+  }))
+}

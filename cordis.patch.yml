@@ -1,5 +1,4 @@
-# Activates the bundle. The Host half is inert; the Client half ships through
-# package.json `dsh.client` and carries Reference in new chat.
+# The Host confirms references in sent messages. The Client renders the links.
 - insert:
     - id: dsh-session-mention
       name: '@miorin/dsh-session-mention'

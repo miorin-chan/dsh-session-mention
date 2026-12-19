@@ -2,10 +2,13 @@
 
 The browser build includes the public `@deepseek-ai/dsh-session-reference/grammar` formatter
 and its `@deepseek-ai/dsh-util-crypto` base64 helper from DeepSeek Harness 0.3.0-rc.4.
+The Host build includes Zod 4.6.6 for validating stored records and incoming requests.
 
 MIT License
 
 Copyright (c) 2026 DeepSeek
+
+Copyright (c) 2025 Colin McDonnell
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software
 and associated documentation files (the "Software"), to deal in the Software without restriction,

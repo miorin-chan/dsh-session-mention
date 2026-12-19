@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useEffect, useState } from 'react'
 import { createMentionAction } from './mention'
+import { Backlinks, createBacklinks, messages, tail } from './backlinks'
 
 const NS = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
@@ -21,7 +22,7 @@ const LABELS = {
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
-    [NS]: keyof typeof LABELS.en
+    [NS]: keyof typeof LABELS.en | keyof typeof messages.en
   }
 }
 
@@ -33,7 +34,7 @@ function MentionAction(props: Props) {
   return workspace ? <MentionButton {...props} workspace={workspace} /> : null
 }
 
-function MentionButton({ sessionId, useWorkspaceAccess, t, mention, workspace }: Props & {
+function MentionButton({ sessionId, messageId, useWorkspaceAccess, t, mention, workspace }: Props & {
   workspace: Parameters<Props['mention']>[1]
 }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
@@ -56,7 +57,7 @@ function MentionButton({ sessionId, useWorkspaceAccess, t, mention, workspace }:
     onClick={async event => {
       setShowTip(false)
       setState('busy')
-      const added = await mention(sessionId, workspace, mac ? event.metaKey : event.ctrlKey, t('failed'))
+      const added = await mention(sessionId, workspace, mac ? event.metaKey : event.ctrlKey, t('failed'), messageId)
       setState(added ? 'done' : 'idle')
     }}>
     <style href={NS} precedence="default">{styles}</style>
@@ -107,15 +108,24 @@ const styles = `
 export const inject = ['locale', 'slots', 'uiWorkspace', 'sessions', 'conversation']
 
 export function apply(ctx: Context) {
-  ctx.effect(() => ctx.locale.register(NS, LABELS))
+  const labels = (lang: keyof typeof LABELS) => ({ ...LABELS[lang], ...messages[lang] })
+  ctx.effect(() => ctx.locale.register(NS, {
+    zh: labels('zh'), en: labels('en'), ja: labels('ja'), de: labels('de'),
+    es: labels('es'), fr: labels('fr'), pt: labels('pt'), ru: labels('ru'),
+  }))
   ctx.effect(() => {
     const lifetime = new AbortController()
-    const mention = createMentionAction(ctx, lifetime.signal)
+    const backlinks = createBacklinks(ctx, lifetime.signal)
+    const mention = createMentionAction(ctx, lifetime.signal, backlinks.remember)
+    const removeTail = ctx.slots.inject(tail, () => ctx.slots.register({
+      name: tail, id: NS, order: 1050, locale: NS, inject: () => ({ backlinks }),
+    }, Backlinks))
     const dispose = ctx.slots.inject(slot, () => ctx.slots.register({
       name: slot, id: NS, order: 30, locale: NS, inject: () => ({ mention }),
     }, MentionAction))
     return () => {
       lifetime.abort()
+      removeTail()
       dispose()
     }
   })

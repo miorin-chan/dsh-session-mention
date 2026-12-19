@@ -7,10 +7,18 @@ import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-referenc
 
 const ns = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
+const tail = 'conversation.chat.turnTail'
+const requests = []
 const require = createRequire(import.meta.url)
 let entry
 vm.runInNewContext(await readFile(new URL('../client.js', import.meta.url), 'utf8'), {
-  window: { __ModuleLoader__: { load(value) { entry = value } } }, AbortController, TextEncoder, btoa,
+  window: { __ModuleLoader__: { load(value) { entry = value } }, addEventListener() {} },
+  document: { baseURI: 'http://localhost/' }, URL, AbortController, AbortSignal, TextEncoder, btoa,
+  async fetch(url, options) {
+    assert.equal(url.pathname, '/api/session-mention')
+    if (options.body) requests.push(JSON.parse(options.body))
+    return new Response('[]')
+  },
 })
 assert.equal(entry.id, `@miorin/${ns}`)
 const plugin = entry.factory(id => {
@@ -38,7 +46,7 @@ function fixture() {
     addReferences([chip]) { occurrences.push(chip); return true },
   }
   const original = { notify: (...args) => notices.push(args) }
-  let labels, row, selected = source, held = 0
+  let labels, row, footer, selected = source, held = 0
   const listeners = new Set()
   const publish = () => listeners.forEach(fn => fn())
   const ctx = {
@@ -49,8 +57,11 @@ function fixture() {
       return () => { labels = undefined }
     } },
     slots: {
-      inject(name, install) { assert.equal(name, slot); return install() },
-      register(options) { row = options; return () => { row = undefined } },
+      inject(name, install) { assert.ok(name === slot || name === tail); return install() },
+      register(options) {
+        if (options.name === tail) { footer = options; return () => { footer = undefined } }
+        row = options; return () => { row = undefined }
+      },
     },
     sessions: {
       list: { getSnapshot: () => ({ byId }), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) } },
@@ -75,9 +86,9 @@ function fixture() {
   const { mention } = row.inject()
   return {
     ctx, source, summary, target, occurrences, notices, byId, positions, scope,
-    run: (stay = false, id = source) => mention(id, 'project', stay, 'failed'),
+    run: (stay = false, id = source, message = 'reply') => mention(id, 'project', stay, 'failed', message),
     unload: () => effects.reverse().forEach(dispose => dispose()),
-    state: () => ({ labels, row, selected, held, subscriptions: listeners.size }),
+    state: () => ({ labels, row, footer, selected, held, subscriptions: listeners.size }),
   }
 }
 
@@ -88,10 +99,13 @@ test('contributes one localized action after the other assistant actions and rel
   assert.equal(row.name, slot)
   assert.equal(row.locale, ns)
   assert.ok(row.order > 20)
+  assert.equal(f.state().footer.name, tail)
+  assert.equal(f.state().footer.locale, ns)
   assert.equal(Object.keys(labels).length, 8)
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(messages.action && messages.hint.includes('{key}') && messages.done && messages.failed && meta.title && meta.description)
+    assert.ok(messages.before && messages.after && messages.more.includes('{count}') && messages.less)
     assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
     const detail = await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')
     assert.ok(detail.includes('⌘') && /Ctrl|Strg/.test(detail))
@@ -99,7 +113,23 @@ test('contributes one localized action after the other assistant actions and rel
   f.unload()
   assert.equal(f.state().labels, undefined)
   assert.equal(f.state().row, undefined)
+  assert.equal(f.state().footer, undefined)
   assert.equal(f.state().subscriptions, 0)
+})
+
+test('only new inserts remember their own reply, never duplicates, failed edits or draft contents', async () => {
+  const f = fixture()
+  requests.length = 0
+  await f.run(true, f.source, 'first')
+  await f.run(false, f.source, 'another')
+  f.occurrences.length = 0
+  f.target.canInsertReferences = () => false
+  await f.run(true)
+  assert.deepEqual(requests, [{ source: f.source, target: 'blank', message: 'first' }])
+  f.target.canInsertReferences = () => true
+  await f.run(false, f.source, 'replacement')
+  assert.equal(requests.at(-1).message, 'replacement')
+  f.unload()
 })
 
 test('collects two different sessions into the same blank, then opens it without duplicates', async () => {

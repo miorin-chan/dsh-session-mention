@@ -2,9 +2,13 @@
 
 [简体中文](README.zh.md)
 
-Click the branch with quotation marks beside Fork under a completed reply to reference this session in a new chat.
+Click the branch with quotation marks beside Fork under a completed reply to reference the whole session in a new chat.
 ⌘-click on Mac or Ctrl-click elsewhere to collect several sessions in one draft.
 You decide when to send it.
+
+Once you send a message with the reference, the new chat’s title appears under the reply where you clicked the icon.
+Only you can see this link. Click the title to open the chat.
+If several chats are linked, expand the list to see them all.
 
 For DeepSeek Harness 0.3.0 starting with rc.4.
 Enable **Reference in new chat** in the Session Modular Improvement Plan if your bundle includes it.

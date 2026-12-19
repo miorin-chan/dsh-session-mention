@@ -17,6 +17,9 @@ importers:
       '@deepseek-ai/dsh-api-workspace-controller':
         specifier: 0.3.0-rc.4
         version: 0.3.0-rc.4(eb526f8e2762c64cd9f85a7e9672506a)
+      '@deepseek-ai/dsh-client-connection':
+        specifier: 0.3.0-rc.4
+        version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-scope@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1))
       '@deepseek-ai/dsh-client-locale':
         specifier: 0.3.0-rc.4
         version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
@@ -41,9 +44,18 @@ importers:
       '@deepseek-ai/dsh-client-ui-workspace':
         specifier: 0.3.0-rc.4
         version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
+      '@deepseek-ai/dsh-session':
+        specifier: 0.3.0-rc.4
+        version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-llm@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-error@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)))
+      '@deepseek-ai/dsh-session-query':
+        specifier: 0.3.0-rc.4
+        version: 0.3.0-rc.4(6e77b362bb7cf8cef525ad425a2b9de6)
       '@deepseek-ai/dsh-session-reference':
         specifier: 0.3.0-rc.4
         version: 0.3.0-rc.4(f14a17053bb5c6357b629e07f973f806)
+      '@deepseek-ai/dsh-storage-domain':
+        specifier: 0.3.0-rc.4
+        version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-storage@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1))
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -59,6 +71,9 @@ importers:
       typescript:
         specifier: 5.7.3
         version: 5.7.3
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
 
 packages:
 
