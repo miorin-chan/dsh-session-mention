@@ -3,6 +3,7 @@ Sous une réponse terminée, repérez la branche avec des guillemets à gauche d
 - **Cliquez** pour ajouter le titre de la session à la fin du brouillon et ouvrir la nouvelle discussion.
 - **⌘+clic** sur Mac ou **Ctrl+clic** ailleurs ajoute la référence sans quitter la page.
   Une coche confirme brièvement sa présence dans le brouillon.
+- **⌥+clic** sur Mac ou **Alt+clic** ailleurs ouvre la nouvelle discussion et archive la session en cours.
 
 Répétez ce geste dans les discussions du même espace de travail.
 Terminez par un clic simple ou ouvrez la nouvelle session.

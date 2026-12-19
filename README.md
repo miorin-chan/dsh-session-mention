@@ -4,6 +4,7 @@
 
 Click the branch with quotation marks beside Fork under a completed reply to reference the whole session in a new chat.
 ⌘-click on Mac or Ctrl-click elsewhere to collect several sessions in one draft.
+⌥-click on Mac or Alt-click elsewhere to open the new chat and archive the current session.
 You decide when to send it.
 
 Click ↙ in the sent message’s toolbar to return to the original chat or choose from several sources.

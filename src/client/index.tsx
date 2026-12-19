@@ -1,24 +1,25 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-api-workspace-controller/remote'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useEffect, useState } from 'react'
-import { createMentionAction } from './mention'
+import { createMentionAction, mentionMode } from './mention'
 import { Backlinks, createBacklinks, messages, tail } from './backlinks'
 import { ReturnAction, userActions } from './forward'
 
 const NS = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
 const LABELS = {
-  zh: { action: '引用到新对话', hint: '按住 {key} 点击可留在此处', done: '已在新对话草稿中', failed: '未能插入会话引用，请重试。' },
-  en: { action: 'Reference in new chat', hint: '{key}-click to stay here', done: 'In the new draft', failed: 'Could not insert the session reference. Try again.' },
-  ja: { action: '新しいチャットで参照', hint: '{key}＋クリックで移動せずに追加', done: '下書きに追加済み', failed: 'セッションの参照を挿入できませんでした。もう一度お試しください。' },
-  de: { action: 'Im neuen Chat verweisen', hint: '{key}+Klick, um hier zu bleiben', done: 'Im neuen Entwurf', failed: 'Verweis konnte nicht eingefügt werden. Bitte erneut versuchen.' },
-  es: { action: 'Citar en un chat nuevo', hint: '{key}+clic para quedarte aquí', done: 'En el nuevo borrador', failed: 'No se pudo insertar la referencia. Inténtalo de nuevo.' },
-  fr: { action: 'Citer dans une nouvelle discussion', hint: '{key}+clic pour rester ici', done: 'Dans le nouveau brouillon', failed: 'Impossible d’insérer la référence. Réessayez.' },
-  pt: { action: 'Citar em nova conversa', hint: '{key}+clique para ficar aqui', done: 'No novo rascunho', failed: 'Não foi possível inserir a referência. Tente novamente.' },
-  ru: { action: 'Сослаться в новом чате', hint: '{key}+щелчок, чтобы остаться здесь', done: 'В новом черновике', failed: 'Не удалось вставить ссылку на сессию. Попробуйте ещё раз.' },
+  zh: { action: '引用到新对话', hint: '按住 {key} 点击可留在此处', archiveHint: '按住 {key} 点击并归档当前会话', done: '已在新对话草稿中', failed: '未能插入会话引用，请重试。', archiveFailed: '已引用到新对话，但未能归档原会话。' },
+  en: { action: 'Reference in new chat', hint: '{key}-click to stay here', archiveHint: '{key}-click to open and archive', done: 'In the new draft', failed: 'Could not insert the session reference. Try again.', archiveFailed: 'Referenced in the new chat, but could not archive the original session.' },
+  ja: { action: '新しいチャットで参照', hint: '{key}＋クリックで移動せずに追加', archiveHint: '{key}＋クリックで開いてアーカイブ', done: '下書きに追加済み', failed: 'セッションの参照を挿入できませんでした。もう一度お試しください。', archiveFailed: '新しいチャットで参照しましたが、元のセッションをアーカイブできませんでした。' },
+  de: { action: 'Im neuen Chat verweisen', hint: '{key}+Klick, um hier zu bleiben', archiveHint: '{key}+Klick zum Öffnen und Archivieren', done: 'Im neuen Entwurf', failed: 'Verweis konnte nicht eingefügt werden. Bitte erneut versuchen.', archiveFailed: 'Im neuen Chat vermerkt, aber die ursprüngliche Sitzung konnte nicht archiviert werden.' },
+  es: { action: 'Citar en un chat nuevo', hint: '{key}+clic para quedarte aquí', archiveHint: '{key}+clic para abrir y archivar', done: 'En el nuevo borrador', failed: 'No se pudo insertar la referencia. Inténtalo de nuevo.', archiveFailed: 'Referenciada en el chat nuevo, pero no se pudo archivar la sesión original.' },
+  fr: { action: 'Citer dans une nouvelle discussion', hint: '{key}+clic pour rester ici', archiveHint: '{key}+clic pour ouvrir et archiver', done: 'Dans le nouveau brouillon', failed: 'Impossible d’insérer la référence. Réessayez.', archiveFailed: 'Référencée dans la nouvelle discussion, mais impossible d’archiver la session d’origine.' },
+  pt: { action: 'Citar em nova conversa', hint: '{key}+clique para ficar aqui', archiveHint: '{key}+clique para abrir e arquivar', done: 'No novo rascunho', failed: 'Não foi possível inserir a referência. Tente novamente.', archiveFailed: 'Citada na nova conversa, mas não foi possível arquivar a sessão original.' },
+  ru: { action: 'Сослаться в новом чате', hint: '{key}+щелчок, чтобы остаться здесь', archiveHint: '{key}+щелчок, чтобы открыть и архивировать', done: 'В новом черновике', failed: 'Не удалось вставить ссылку на сессию. Попробуйте ещё раз.', archiveFailed: 'Ссылка добавлена в новый чат, но исходную сессию не удалось архивировать.' },
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -35,7 +36,7 @@ function MentionAction(props: Props) {
   return workspace ? <MentionButton {...props} workspace={workspace} /> : null
 }
 
-function MentionButton({ sessionId, messageId, useWorkspaceAccess, t, mention, workspace }: Props & {
+function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t, mention, workspace }: Props & {
   workspace: Parameters<Props['mention']>[1]
 }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
@@ -45,11 +46,15 @@ function MentionButton({ sessionId, messageId, useWorkspaceAccess, t, mention, w
     return () => clearTimeout(timer)
   }, [state])
   const [showTip, setShowTip] = useState(false)
-  if (!useWorkspaceAccess(workspace, 'session/create')) return null
+  const canCreate = useWorkspaceAccess(workspace, 'session/create')
+  const canArchive = useAccess('workspace/archiveSession')
+  if (!canCreate) return null
   const busy = state === 'busy'
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   const hint = t('hint', { key: mac ? '⌘' : 'Ctrl' })
-  return <button type="button" className={NS} aria-label={t('action')} aria-description={state === 'done' ? t('done') : hint} aria-busy={busy || undefined}
+  const archiveHint = canArchive ? t('archiveHint', { key: mac ? '⌥' : 'Alt' }) : undefined
+  const description = archiveHint ? `${hint} · ${archiveHint}` : hint
+  return <button type="button" className={NS} aria-label={t('action')} aria-description={state === 'done' ? t('done') : description} aria-busy={busy || undefined}
     data-action-ongoing={busy || undefined} disabled={busy}
     onPointerEnter={event => setShowTip(event.pointerType !== 'touch')}
     onPointerLeave={() => setShowTip(false)} onPointerDown={() => setShowTip(false)}
@@ -58,7 +63,7 @@ function MentionButton({ sessionId, messageId, useWorkspaceAccess, t, mention, w
     onClick={async event => {
       setShowTip(false)
       setState('busy')
-      const added = await mention(sessionId, workspace, mac ? event.metaKey : event.ctrlKey, t('failed'), messageId)
+      const added = await mention(sessionId, workspace, mentionMode(event, mac, canArchive), t('failed'), messageId, t('archiveFailed'))
       setState(added ? 'done' : 'idle')
     }}>
     <style href={NS} precedence="default">{styles}</style>
@@ -80,7 +85,7 @@ function MentionButton({ sessionId, messageId, useWorkspaceAccess, t, mention, w
       const left = rect.left + (rect.width - tip.offsetWidth) / 2
       tip.style.left = `${Math.max(8, Math.min(left, innerWidth - tip.offsetWidth - 8))}px`
       tip.style.top = `${rect.bottom + tip.offsetHeight + 8 < innerHeight ? rect.bottom + 8 : rect.top - tip.offsetHeight - 8}px`
-    }}>{t('action')}<br />{hint}</span>}
+    }}>{t('action')}<br />{hint}{archiveHint && <><br />{archiveHint}</>}</span>}
   </button>
 }
 

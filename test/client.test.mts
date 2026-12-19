@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference/grammar'
+import { mentionMode } from '../src/client/mention.ts'
 
 const ns = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
@@ -45,7 +46,10 @@ function fixture() {
     state: { getSnapshot: () => ({ draft: '', draftRev: 1, occurrences }) },
     canInsertReferences: () => true,
     addReferences([chip]) { occurrences.push(chip); return true },
+    notify: (...args) => targetNotices.push(args),
   }
+  const targetNotices = []
+  const archived = []
   const original = { notify: (...args) => notices.push(args) }
   let labels, row, footer, forward, selected = source, held = 0
   const listeners = new Set()
@@ -76,19 +80,24 @@ function fixture() {
       },
     },
     conversation: { input: { for: id => id === source ? original : target } },
-    uiWorkspace: { openSession(id) { selected = id }, async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' }, async openWorkspace(id, prepare) {
-      assert.equal(id, 'project')
-      prepare('blank')
-      selected = 'blank'
-      byId.blank.retainedBy.mainView = 1
-      publish()
-    } },
+    uiWorkspace: {
+      openSession(id) { selected = id },
+      async archiveSession(id) { archived.push({ id, selected }) },
+      async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' },
+      async openWorkspace(id, prepare) {
+        assert.equal(id, 'project')
+        prepare('blank')
+        selected = 'blank'
+        byId.blank.retainedBy.mainView = 1
+        publish()
+      },
+    },
   }
   plugin.apply(ctx)
   const { mention } = row.inject()
   return {
-    ctx, source, summary, target, occurrences, notices, byId, positions, scope,
-    run: (stay = false, id = source, message = 'reply') => mention(id, 'project', stay, 'failed', message),
+    ctx, source, summary, target, occurrences, notices, targetNotices, archived, byId, positions, scope,
+    run: (mode = 'open', id = source, message = 'reply') => mention(id, 'project', mode, 'failed', message, 'archiveFailed'),
     unload: () => effects.reverse().forEach(dispose => dispose()),
     state: () => ({ labels, row, footer, forward, selected, held, subscriptions: listeners.size }),
   }
@@ -109,12 +118,12 @@ test('registers localized user and assistant actions without owning user text an
   assert.equal(Object.keys(labels).length, 8)
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
-    assert.ok(messages.action && messages.hint.includes('{key}') && messages.done && messages.failed && meta.title && meta.description)
+    assert.ok(messages.action && messages.hint.includes('{key}') && messages.archiveHint.includes('{key}') && messages.done && messages.failed && messages.archiveFailed && meta.title && meta.description)
     assert.ok(messages.referenced && messages.choose && messages.more.includes('{count}') && messages.less)
     assert.ok(messages.openSource.includes('{title}'))
     assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
     const detail = await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')
-    assert.ok(detail.includes('⌘') && /Ctrl|Strg/.test(detail))
+    assert.ok(detail.includes('⌘') && /Ctrl|Strg/.test(detail) && detail.includes('⌥') && detail.includes('Alt'))
   }
   f.unload()
   assert.equal(f.state().labels, undefined)
@@ -145,14 +154,14 @@ test('returning from a mention only reveals the matching backlink once', async (
 test('only new inserts remember their own reply, never duplicates, failed edits or draft contents', async () => {
   const f = fixture()
   requests.length = 0
-  await f.run(true, f.source, 'first')
-  await f.run(false, f.source, 'another')
+  await f.run('stay', f.source, 'first')
+  await f.run('open', f.source, 'another')
   f.occurrences.length = 0
   f.target.canInsertReferences = () => false
-  await f.run(true)
+  await f.run('stay')
   assert.deepEqual(requests, [{ source: f.source, target: 'blank', message: 'first' }])
   f.target.canInsertReferences = () => true
-  await f.run(false, f.source, 'replacement')
+  await f.run('open', f.source, 'replacement')
   assert.equal(requests.at(-1).message, 'replacement')
   f.unload()
 })
@@ -160,14 +169,15 @@ test('only new inserts remember their own reply, never duplicates, failed edits 
 test('collects two different sessions into the same blank, then opens it without duplicates', async () => {
   const f = fixture()
   f.byId.second = { id: 'second', title: '乙' }
-  assert.equal(await f.run(true), true)
-  assert.equal(await f.run(true, 'second'), true)
+  assert.equal(await f.run('stay'), true)
+  assert.equal(await f.run('stay', 'second'), true)
   assert.equal(f.state().selected, f.source)
   assert.equal(f.state().held, 1)
   await f.run()
   assert.deepEqual(f.occurrences.map(item => item.label), [f.summary.title, '乙'])
   assert.equal(f.state().selected, 'blank')
   assert.equal(f.state().held, 0)
+  assert.deepEqual(f.archived, [])
 })
 
 test('appends after text, a command, a quote and a reference using the live revision', async () => {
@@ -176,7 +186,7 @@ test('appends after text, a command, a quote and a reference using the live revi
   f.target.state.getSnapshot = () => ({
     draft: '/cmd > 你好啊！ text @file', draftRev: 7, claim: { token: '/cmd ' }, occurrences: [{ length: 5 }],
   })
-  await f.run(true)
+  await f.run('stay')
   assert.deepEqual(f.positions, [{ start: 10, end: 10, draftRev: 7 }])
   assert.equal(f.occurrences.length, 1)
   f.unload()
@@ -190,7 +200,7 @@ test('failed background preparations do not navigate, retain a session or alter 
     if (reason === 'stale') f.scope.bail = () => undefined
     if (reason === 'blocked') f.target.canInsertReferences = () => false
     if (reason === 'connection') f.ctx.uiWorkspace.connectWorkspace = async () => { throw new Error('offline') }
-    assert.equal(await f.run(true), false)
+    assert.equal(await f.run('stay'), false)
     assert.equal(f.state().held, 0)
     assert.equal(f.state().selected, f.source)
     assert.equal(f.occurrences.length, 0)
@@ -221,17 +231,68 @@ test('uses the id when no title is available', async () => {
 })
 
 for (const reason of ['locked', 'removed', 'self', 'superseded', 'unloaded', 'creation failed']) {
-  test(`does not write or navigate when ${reason}`, async () => {
-    const f = fixture()
-    if (reason === 'locked') f.target.addReferences = () => false
-    if (reason === 'removed') delete f.byId[f.source]
-    if (reason === 'self') f.ctx.uiWorkspace.openWorkspace = async (_, prepare) => prepare(f.source)
-    if (reason === 'superseded') f.ctx.uiWorkspace.openWorkspace = async () => {}
-    if (reason === 'unloaded') f.ctx.uiWorkspace.openWorkspace = async (_, prepare) => { f.unload(); prepare('blank') }
-    if (reason === 'creation failed') f.ctx.uiWorkspace.openWorkspace = async () => { throw new Error('native notice') }
-    await f.run()
-    assert.equal(f.state().selected, f.source)
-    assert.equal(f.occurrences.length, 0)
-    assert.deepEqual(f.notices, ['locked', 'removed', 'self'].includes(reason) ? [['error', 'failed']] : [])
+  test(`does not write, navigate or archive when ${reason}`, async () => {
+    for (const mode of ['open', 'archive']) {
+      const f = fixture()
+      if (reason === 'locked') f.target.addReferences = () => false
+      if (reason === 'removed') delete f.byId[f.source]
+      if (reason === 'self') f.ctx.uiWorkspace.openWorkspace = async (_, prepare) => prepare(f.source)
+      if (reason === 'superseded') f.ctx.uiWorkspace.openWorkspace = async () => {}
+      if (reason === 'unloaded') f.ctx.uiWorkspace.openWorkspace = async (_, prepare) => { f.unload(); prepare('blank') }
+      if (reason === 'creation failed') f.ctx.uiWorkspace.openWorkspace = async () => { throw new Error('native notice') }
+      await f.run(mode)
+      assert.equal(f.state().selected, f.source)
+      assert.equal(f.occurrences.length, 0)
+      assert.deepEqual(f.archived, [])
+      assert.deepEqual(f.targetNotices, [])
+      assert.deepEqual(f.notices, ['locked', 'removed', 'self'].includes(reason) ? [['error', 'failed']] : [])
+    }
   })
 }
+
+test('resolves click modifiers by platform and archive permission', () => {
+  const mods = (overrides = {}) => ({ metaKey: false, ctrlKey: false, altKey: false, ...overrides })
+  assert.equal(mentionMode(mods(), true, true), 'open')
+  assert.equal(mentionMode(mods({ metaKey: true }), true, true), 'stay')
+  assert.equal(mentionMode(mods({ altKey: true }), true, true), 'archive')
+  assert.equal(mentionMode(mods({ altKey: true }), true, false), 'open')
+  assert.equal(mentionMode(mods({ metaKey: true, altKey: true }), true, true), 'stay')
+  assert.equal(mentionMode(mods({ ctrlKey: true }), true, true), 'open')
+  assert.equal(mentionMode(mods(), false, true), 'open')
+  assert.equal(mentionMode(mods({ ctrlKey: true }), false, true), 'stay')
+  assert.equal(mentionMode(mods({ altKey: true }), false, true), 'archive')
+  assert.equal(mentionMode(mods({ altKey: true }), false, false), 'open')
+  assert.equal(mentionMode(mods({ ctrlKey: true, altKey: true }), false, true), 'stay')
+  assert.equal(mentionMode(mods({ altKey: true, getModifierState: key => key === 'AltGraph' }), false, true), 'open')
+})
+
+test('archive mode opens the new draft first, preserves deduplication and archives the source session', async () => {
+  const f = fixture()
+  requests.length = 0
+  assert.equal(await f.run('stay', f.source, 'first'), true)
+  assert.equal(await f.run('archive', f.source, 'second'), false)
+  assert.equal(f.state().selected, 'blank')
+  assert.equal(f.state().held, 0)
+  assert.equal(f.occurrences.length, 1)
+  assert.deepEqual(requests, [{ source: f.source, target: 'blank', message: 'first' }])
+  assert.deepEqual(f.archived, [{ id: f.source, selected: 'blank' }])
+  assert.deepEqual(f.notices, [])
+  assert.deepEqual(f.targetNotices, [])
+  f.unload()
+})
+
+test('archive mode reports archive failures in the opened draft unless unloaded', async () => {
+  for (const unloaded of [false, true]) {
+    const f = fixture()
+    f.ctx.uiWorkspace.archiveSession = async () => {
+      if (unloaded) f.unload()
+      throw new Error('refused')
+    }
+    assert.equal(await f.run('archive'), false)
+    assert.equal(f.state().selected, 'blank')
+    assert.equal(f.occurrences.length, 1)
+    assert.deepEqual(f.notices, [])
+    assert.deepEqual(f.targetNotices, unloaded ? [] : [['error', 'archiveFailed']])
+    f.unload()
+  }
+})

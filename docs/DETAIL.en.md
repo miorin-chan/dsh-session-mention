@@ -3,6 +3,7 @@ Under any completed reply, look for the branch with quotation marks just to the 
 - **Click** to append the session title to the new chat draft and open it.
 - **⌘-click** on Mac or **Ctrl-click** elsewhere to stay here.
   A check mark briefly confirms the reference is in the draft.
+- **⌥-click** on Mac or **Alt-click** elsewhere to open the new chat and archive this session.
 
 Repeat across chats in the same workspace.
 Finish with a regular click or open New Session. Each session appears once.

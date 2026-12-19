@@ -3,6 +3,7 @@ Abaixo de uma resposta concluída, procure a ramificação com aspas à esquerda
 - **Clique** para adicionar o título da sessão ao fim do rascunho e abrir a nova conversa.
 - **⌘+clique** no Mac ou **Ctrl+clique** nos demais sistemas adiciona a referência sem sair da página.
   Uma marca de confirmação indica por um instante que a referência está no rascunho.
+- **⌥+clique** no Mac ou **Alt+clique** nos demais sistemas abre a nova conversa e arquiva a sessão atual.
 
 Repita em outras conversas do mesmo espaço de trabalho.
 Ao terminar, clique sem pressionar teclas ou abra a nova sessão.

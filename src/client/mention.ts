@@ -8,6 +8,17 @@ import { encodeSessionReferenceUri, formatSessionReferenceMention } from '@deeps
 type WorkspaceId = Parameters<Context['uiWorkspace']['openWorkspace']>[0]
 type SessionId = SessionSummary['id']
 
+export type MentionMode = 'open' | 'stay' | 'archive'
+
+export function mentionMode(
+  event: { metaKey: boolean, ctrlKey: boolean, altKey: boolean, getModifierState?: (key: 'AltGraph') => boolean },
+  mac: boolean,
+  canArchive: boolean,
+): MentionMode {
+  if (mac ? event.metaKey : event.ctrlKey) return 'stay'
+  return event.altKey && canArchive && !event.getModifierState?.('AltGraph') ? 'archive' : 'open'
+}
+
 function append(input: SessionInput, scope: Context, source: SessionSummary) {
   const { draft, draftRev, occurrences, claim } = input.state.getSnapshot()
   const suffix = `](${encodeSessionReferenceUri(source.id)})`
@@ -52,8 +63,15 @@ export function createMentionAction(ctx: Context, signal: AbortSignal, remember:
     drafts.clear()
   }, { once: true })
 
-  return async (source: SessionId, workspace: WorkspaceId, stay: boolean, failure: string, message: string) => {
-    let preparing = stay
+  const notifyError = (id: SessionId, text: string) => {
+    if (signal.aborted) return
+    const binding = ctx.sessions.binding(id)
+    if (binding) ctx.conversation.input.for(binding.ctx).notify('error', text)
+  }
+
+  return async (source: SessionId, workspace: WorkspaceId, mode: MentionMode, failure: string, message: string, archiveFailure = failure) => {
+    let preparing = mode === 'stay'
+    let opened: SessionId | undefined
     const prepare = (target: SessionId) => {
       signal.throwIfAborted()
       preparing = true
@@ -61,10 +79,14 @@ export function createMentionAction(ctx: Context, signal: AbortSignal, remember:
       const binding = ctx.sessions.binding(target)
       if (!summary || !binding || target === source) throw new Error('Unavailable session')
       if (append(ctx.conversation.input.for(binding.ctx), binding.ctx, summary)) remember(source, target, message)
+      opened = target
     }
     try {
-      if (!stay) {
+      if (mode !== 'stay') {
         await ctx.uiWorkspace.openWorkspace(workspace, prepare)
+        if (mode === 'archive' && opened && !signal.aborted) {
+          try { await ctx.uiWorkspace.archiveSession(source) } catch { notifyError(opened, archiveFailure) }
+        }
         return false
       }
       const target = await ctx.uiWorkspace.connectWorkspace(workspace)
@@ -81,10 +103,7 @@ export function createMentionAction(ctx: Context, signal: AbortSignal, remember:
       return true
     } catch {
       // openWorkspace reports its own connection errors.
-      if (preparing && !signal.aborted) {
-        const binding = ctx.sessions.binding(source)
-        if (binding) ctx.conversation.input.for(binding.ctx).notify('error', failure)
-      }
+      if (preparing) notifyError(source, failure)
       return false
     }
   }
