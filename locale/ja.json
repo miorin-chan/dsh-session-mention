@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "新しいチャットで参照",
+    "description": "複数のセッションへの参照を新しいチャットの下書きにまとめられます。",
+    "detail": "docs/DETAIL.ja.md"
+  }
+}

@@ -1,0 +1,13 @@
+Debajo de una respuesta terminada, busca la rama con comillas a la izquierda del botón de bifurcación.
+
+- **Haz clic** para añadir el título de la sesión al final del borrador y abrir el chat nuevo.
+- **⌘+clic** en Mac o **Ctrl+clic** en otros sistemas añade la referencia sin salir de la página.
+  Una marca de verificación confirma que está en el borrador.
+
+Repite la operación en otros chats del mismo espacio de trabajo.
+Al terminar, haz clic sin pulsar teclas o abre la sesión nueva.
+Cada sesión aparece una sola vez. Se conservan el texto, los adjuntos y las referencias.
+Abre el borrador antes de recargar o cerrar la página.
+
+Incluso en respuestas anteriores, la referencia apunta a toda la sesión.
+Puedes editar el borrador. DSH solo lee un extracto limitado cuando envías el mensaje.

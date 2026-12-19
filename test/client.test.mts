@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+import vm from 'node:vm'
+import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference/grammar'
+
+const ns = 'dsh-session-mention'
+const slot = 'conversation.chat.assistant-actions'
+const require = createRequire(import.meta.url)
+let entry
+vm.runInNewContext(await readFile(new URL('../client.js', import.meta.url), 'utf8'), {
+  window: { __ModuleLoader__: { load(value) { entry = value } } }, AbortController, TextEncoder, btoa,
+})
+assert.equal(entry.id, `@miorin/${ns}`)
+const plugin = entry.factory(id => {
+  assert.ok(['react', 'react/jsx-runtime'].includes(id))
+  return require(id)
+})
+
+function fixture() {
+  const source = '源/1'
+  const summary = { id: source, title: '标题 ] \\ [甲]' }
+  const byId = { [source]: summary, blank: { id: 'blank', blank: true, retainedBy: {} } }
+  const occurrences = []
+  const notices = []
+  const effects = []
+  const positions = []
+  const scope = { bail(event, edit) {
+    assert.equal(event, 'slash/input-insert-text')
+    assert.equal(edit.text, '')
+    positions.push({ ...edit.span })
+    return true
+  } }
+  const target = {
+    state: { getSnapshot: () => ({ draft: '', draftRev: 1, occurrences }) },
+    canInsertReferences: () => true,
+    addReferences([chip]) { occurrences.push(chip); return true },
+  }
+  const original = { notify: (...args) => notices.push(args) }
+  let labels, row, selected = source, held = 0
+  const listeners = new Set()
+  const publish = () => listeners.forEach(fn => fn())
+  const ctx = {
+    effect(install) { effects.push(install()) },
+    locale: { register(id, value) {
+      assert.equal(id, ns)
+      labels = value
+      return () => { labels = undefined }
+    } },
+    slots: {
+      inject(name, install) { assert.equal(name, slot); return install() },
+      register(options) { row = options; return () => { row = undefined } },
+    },
+    sessions: {
+      list: { getSnapshot: () => ({ byId }), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) } },
+      binding: id => ({ ctx: id === source ? id : scope }),
+      retain(id, options) {
+        assert.equal(id, 'blank')
+        assert.equal(options.connection, false)
+        held++
+        return { release() { held-- } }
+      },
+    },
+    conversation: { input: { for: id => id === source ? original : target } },
+    uiWorkspace: { async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' }, async openWorkspace(id, prepare) {
+      assert.equal(id, 'project')
+      prepare('blank')
+      selected = 'blank'
+      byId.blank.retainedBy.mainView = 1
+      publish()
+    } },
+  }
+  plugin.apply(ctx)
+  const { mention } = row.inject()
+  return {
+    ctx, source, summary, target, occurrences, notices, byId, positions, scope,
+    run: (stay = false, id = source) => mention(id, 'project', stay, 'failed'),
+    unload: () => effects.reverse().forEach(dispose => dispose()),
+    state: () => ({ labels, row, selected, held, subscriptions: listeners.size }),
+  }
+}
+
+test('contributes one localized action after the other assistant actions and releases it on unload', async () => {
+  const f = fixture()
+  const { row, labels } = f.state()
+  assert.equal(row.id, ns)
+  assert.equal(row.name, slot)
+  assert.equal(row.locale, ns)
+  assert.ok(row.order > 20)
+  assert.equal(Object.keys(labels).length, 8)
+  for (const [language, messages] of Object.entries(labels)) {
+    const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
+    assert.ok(messages.action && messages.hint.includes('{key}') && messages.done && messages.failed && meta.title && meta.description)
+    assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
+    const detail = await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')
+    assert.ok(detail.includes('⌘') && /Ctrl|Strg/.test(detail))
+  }
+  f.unload()
+  assert.equal(f.state().labels, undefined)
+  assert.equal(f.state().row, undefined)
+  assert.equal(f.state().subscriptions, 0)
+})
+
+test('collects two different sessions into the same blank, then opens it without duplicates', async () => {
+  const f = fixture()
+  f.byId.second = { id: 'second', title: '乙' }
+  assert.equal(await f.run(true), true)
+  assert.equal(await f.run(true, 'second'), true)
+  assert.equal(f.state().selected, f.source)
+  assert.equal(f.state().held, 1)
+  await f.run()
+  assert.deepEqual(f.occurrences.map(item => item.label), [f.summary.title, '乙'])
+  assert.equal(f.state().selected, 'blank')
+  assert.equal(f.state().held, 0)
+})
+
+test('appends after text, a command, a quote and a reference using the live revision', async () => {
+  const f = fixture()
+  f.target.draftSnapshot = { quotes: [{ length: 6 }] }
+  f.target.state.getSnapshot = () => ({
+    draft: '/cmd > 你好啊！ text @file', draftRev: 7, claim: { token: '/cmd ' }, occurrences: [{ length: 5 }],
+  })
+  await f.run(true)
+  assert.deepEqual(f.positions, [{ start: 10, end: 10, draftRev: 7 }])
+  assert.equal(f.occurrences.length, 1)
+  f.unload()
+  assert.equal(f.state().held, 0)
+})
+
+test('failed background preparations do not navigate, retain a session or alter a draft', async () => {
+  for (const reason of ['stale', 'blocked', 'connection']) {
+    const f = fixture()
+    f.target.state.getSnapshot = () => ({ draft: 'text', draftRev: 2, occurrences: [] })
+    if (reason === 'stale') f.scope.bail = () => undefined
+    if (reason === 'blocked') f.target.canInsertReferences = () => false
+    if (reason === 'connection') f.ctx.uiWorkspace.connectWorkspace = async () => { throw new Error('offline') }
+    assert.equal(await f.run(true), false)
+    assert.equal(f.state().held, 0)
+    assert.equal(f.state().selected, f.source)
+    assert.equal(f.occurrences.length, 0)
+    assert.deepEqual(f.notices, [['error', 'failed']])
+  }
+})
+
+test('inserts one native reference, preserves unrelated chips and deduplicates after rename', async () => {
+  const f = fixture()
+  const other = { source: 'reference', appearance: 'session', ref: formatSessionReferenceMention({ sessionId: 'other', label: f.summary.title }) }
+  f.occurrences.push(other)
+  await f.run()
+  assert.equal(f.state().selected, 'blank')
+  const ref = formatSessionReferenceMention({ sessionId: f.source, label: f.summary.title })
+  assert.deepEqual({ ...f.occurrences[1] }, { source: 'reference', appearance: 'session', ref, label: f.summary.title, clipboardText: ref })
+  f.summary.title = 'renamed'
+  await f.run()
+  assert.equal(f.occurrences.length, 2)
+  assert.equal(f.occurrences[0], other)
+  assert.deepEqual(f.notices, [])
+})
+
+test('uses the id when no title is available', async () => {
+  const f = fixture()
+  delete f.summary.title
+  await f.run()
+  assert.equal(f.occurrences[0].label, f.source)
+})
+
+for (const reason of ['locked', 'removed', 'self', 'superseded', 'unloaded', 'creation failed']) {
+  test(`does not write or navigate when ${reason}`, async () => {
+    const f = fixture()
+    if (reason === 'locked') f.target.addReferences = () => false
+    if (reason === 'removed') delete f.byId[f.source]
+    if (reason === 'self') f.ctx.uiWorkspace.openWorkspace = async (_, prepare) => prepare(f.source)
+    if (reason === 'superseded') f.ctx.uiWorkspace.openWorkspace = async () => {}
+    if (reason === 'unloaded') f.ctx.uiWorkspace.openWorkspace = async (_, prepare) => { f.unload(); prepare('blank') }
+    if (reason === 'creation failed') f.ctx.uiWorkspace.openWorkspace = async () => { throw new Error('native notice') }
+    await f.run()
+    assert.equal(f.state().selected, f.source)
+    assert.equal(f.occurrences.length, 0)
+    assert.deepEqual(f.notices, ['locked', 'removed', 'self'].includes(reason) ? [['error', 'failed']] : [])
+  })
+}
