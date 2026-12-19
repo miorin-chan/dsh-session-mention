@@ -12,6 +12,7 @@ Open the draft before refreshing or closing the page.
 Even on an earlier reply, the reference points to the entire session.
 You can keep editing. DSH reads a limited snapshot only when you send the message.
 
+Click a blue session title in a sent message to return to the original chat.
 Once you send a message with the reference, the new chat’s title appears under the reply where you clicked the icon.
 Only you can see this link. Click the title to open the chat.
 If several chats are linked, expand the list to see them all.

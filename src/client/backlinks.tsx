@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 
@@ -9,14 +9,14 @@ type Link = { message: string, target: SessionId }
 const empty: Link[] = []
 
 export const messages = {
-  zh: { before: '此对话已被「', after: '」引用', more: '共 {count} 个对话', less: '收起' },
-  en: { before: 'Referenced in “', after: '”', more: '{count} chats total', less: 'Show less' },
-  ja: { before: '「', after: '」で参照されました', more: '全 {count} 件', less: '閉じる' },
-  de: { before: 'Zitiert in „', after: '“', more: 'Insgesamt {count} Chats', less: 'Weniger anzeigen' },
-  es: { before: 'Citado en «', after: '»', more: '{count} chats en total', less: 'Ver menos' },
-  fr: { before: 'Cité dans « ', after: ' »', more: '{count} discussions au total', less: 'Réduire' },
-  pt: { before: 'Citado em “', after: '”', more: '{count} conversas no total', less: 'Ver menos' },
-  ru: { before: 'Упоминается в «', after: '»', more: 'Всего чатов: {count}', less: 'Свернуть' },
+  zh: { openSource: '打开原会话「{title}」', before: '此对话已被「', after: '」引用', more: '共 {count} 个对话', less: '收起' },
+  en: { openSource: 'Open original chat “{title}”', before: 'Referenced in “', after: '”', more: '{count} chats total', less: 'Show less' },
+  ja: { openSource: '元のチャット「{title}」を開く', before: '「', after: '」で参照されました', more: '全 {count} 件', less: '閉じる' },
+  de: { openSource: 'Ursprünglichen Chat „{title}“ öffnen', before: 'Zitiert in „', after: '“', more: 'Insgesamt {count} Chats', less: 'Weniger anzeigen' },
+  es: { openSource: 'Abrir el chat original «{title}»', before: 'Citado en «', after: '»', more: '{count} chats en total', less: 'Ver menos' },
+  fr: { openSource: 'Ouvrir la discussion d’origine « {title} »', before: 'Cité dans « ', after: ' »', more: '{count} discussions au total', less: 'Réduire' },
+  pt: { openSource: 'Abrir a conversa original “{title}”', before: 'Citado em “', after: '”', more: '{count} conversas no total', less: 'Ver menos' },
+  ru: { openSource: 'Открыть исходный чат «{title}»', before: 'Упоминается в «', after: '»', more: 'Всего чатов: {count}', less: 'Свернуть' },
 }
 
 function endpoint() {
@@ -75,8 +75,21 @@ export function createBacklinks(ctx: Context, signal: AbortSignal) {
       console.warn('Could not save session reference location', error)
     }
   }
+  let landing: { source: SessionId, target: SessionId, expires: number } | undefined
   return {
     subscribe, remember,
+    openSource(source: SessionId, target: SessionId) {
+      landing = { source, target, expires: Date.now() + 5000 }
+      ctx.uiWorkspace.openSession(source)
+    },
+    reveal(source: SessionId, links: Link[], element: HTMLElement) {
+      if (landing?.source !== source || landing.expires < Date.now() || signal.aborted) return
+      const { target } = landing
+      if (!links.some(link => link.target === target)) return
+      landing = undefined
+      // Leave the end of the original reply visible above its backlink.
+      element.scrollIntoView({ block: 'center' })
+    },
     snapshot: (source: SessionId) => visible.get(source)?.links ?? empty,
     open: (target: SessionId) => ctx.uiWorkspace.openSession(target),
   }
@@ -93,7 +106,11 @@ export function Backlinks(props: Props) {
   return <LinkList {...props} key={message} links={links.filter(link => link.message === message)} />
 }
 
-function LinkList({ links, backlinks, t, useSessions, useWorkspaces }: Props & { links: Link[] }) {
+function LinkList({ links, backlinks, sessionId, t, useSessions, useWorkspaces }: Props & { links: Link[] }) {
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (root.current) backlinks.reveal(sessionId, links, root.current)
+  }, [sessionId, links, backlinks])
   const [expanded, setExpanded] = useState(false)
   const byId = useSessions(snapshot => snapshot.byId)
   const archived = useWorkspaces(snapshot => snapshot.archivedSessionIds)
@@ -102,7 +119,7 @@ function LinkList({ links, backlinks, t, useSessions, useWorkspaces }: Props & {
   if (!first) return null
   const title = (item: typeof first) => <button type="button" className="dsh-mention-link" key={item.id}
     title={item.displayTitle} onClick={() => backlinks.open(item.id)}>{item.displayTitle}</button>
-  return <div className="dsh-mention-links">
+  return <div className="dsh-mention-links" ref={root}>
     <style href="dsh-mention-links" precedence="default">{styles}</style>
     <div>
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">

@@ -6,6 +6,7 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import { useEffect, useState } from 'react'
 import { createMentionAction } from './mention'
 import { Backlinks, createBacklinks, messages, tail } from './backlinks'
+import { installForwardLinks } from './forward'
 
 const NS = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
@@ -105,7 +106,7 @@ const styles = `
 .dsh-session-mention:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 `
 
-export const inject = ['locale', 'slots', 'uiWorkspace', 'sessions', 'conversation']
+export const inject = ['locale', 'slots', 'uiWorkspace', 'sessions', 'conversation', 'uiConversation']
 
 export function apply(ctx: Context) {
   const labels = (lang: keyof typeof LABELS) => ({ ...LABELS[lang], ...messages[lang] })
@@ -116,6 +117,7 @@ export function apply(ctx: Context) {
   ctx.effect(() => {
     const lifetime = new AbortController()
     const backlinks = createBacklinks(ctx, lifetime.signal)
+    const removeForward = installForwardLinks(ctx, backlinks.openSource)
     const mention = createMentionAction(ctx, lifetime.signal, backlinks.remember)
     const removeTail = ctx.slots.inject(tail, () => ctx.slots.register({
       name: tail, id: NS, order: 1050, locale: NS, inject: () => ({ backlinks }),
@@ -125,6 +127,7 @@ export function apply(ctx: Context) {
     }, MentionAction))
     return () => {
       lifetime.abort()
+      removeForward()
       removeTail()
       dispose()
     }

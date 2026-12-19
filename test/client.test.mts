@@ -8,6 +8,7 @@ import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-referenc
 const ns = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
 const tail = 'conversation.chat.turnTail'
+const inline = 'conversation.user.text.node'
 const requests = []
 const require = createRequire(import.meta.url)
 let entry
@@ -46,7 +47,7 @@ function fixture() {
     addReferences([chip]) { occurrences.push(chip); return true },
   }
   const original = { notify: (...args) => notices.push(args) }
-  let labels, row, footer, selected = source, held = 0
+  let labels, row, footer, forward, rule, selected = source, held = 0
   const listeners = new Set()
   const publish = () => listeners.forEach(fn => fn())
   const ctx = {
@@ -57,8 +58,10 @@ function fixture() {
       return () => { labels = undefined }
     } },
     slots: {
-      inject(name, install) { assert.ok(name === slot || name === tail); return install() },
+      entriesOfSlot(name) { assert.equal(name, inline); return [{ options: { key: 'session', priority: 100 }, component() {} }] },
+      inject(name, install) { assert.ok([slot, tail, inline].includes(name)); return install() },
       register(options) {
+        if (options.name === inline) { forward = options; return () => { forward = undefined } }
         if (options.name === tail) { footer = options; return () => { footer = undefined } }
         row = options; return () => { row = undefined }
       },
@@ -74,7 +77,8 @@ function fixture() {
       },
     },
     conversation: { input: { for: id => id === source ? original : target } },
-    uiWorkspace: { async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' }, async openWorkspace(id, prepare) {
+    uiConversation: { userText: { register(value) { rule = value; return () => { rule = undefined } } } },
+    uiWorkspace: { openSession(id) { selected = id }, async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' }, async openWorkspace(id, prepare) {
       assert.equal(id, 'project')
       prepare('blank')
       selected = 'blank'
@@ -88,7 +92,7 @@ function fixture() {
     ctx, source, summary, target, occurrences, notices, byId, positions, scope,
     run: (stay = false, id = source, message = 'reply') => mention(id, 'project', stay, 'failed', message),
     unload: () => effects.reverse().forEach(dispose => dispose()),
-    state: () => ({ labels, row, footer, selected, held, subscriptions: listeners.size }),
+    state: () => ({ labels, row, footer, forward, rule, selected, held, subscriptions: listeners.size }),
   }
 }
 
@@ -101,11 +105,14 @@ test('contributes one localized action after the other assistant actions and rel
   assert.ok(row.order > 20)
   assert.equal(f.state().footer.name, tail)
   assert.equal(f.state().footer.locale, ns)
+  assert.equal(f.state().forward.key, ns)
+  assert.equal(f.state().rule.id, ns)
   assert.equal(Object.keys(labels).length, 8)
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(messages.action && messages.hint.includes('{key}') && messages.done && messages.failed && meta.title && meta.description)
     assert.ok(messages.before && messages.after && messages.more.includes('{count}') && messages.less)
+    assert.ok(messages.openSource.includes('{title}'))
     assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
     const detail = await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')
     assert.ok(detail.includes('⌘') && /Ctrl|Strg/.test(detail))
@@ -114,7 +121,27 @@ test('contributes one localized action after the other assistant actions and rel
   assert.equal(f.state().labels, undefined)
   assert.equal(f.state().row, undefined)
   assert.equal(f.state().footer, undefined)
+  assert.equal(f.state().forward, undefined)
+  assert.equal(f.state().rule, undefined)
   assert.equal(f.state().subscriptions, 0)
+})
+
+test('returning from a mention only reveals the matching backlink once', async () => {
+  const f = fixture()
+  await f.run()
+  const { forward, footer } = f.state()
+  forward.inject().openSource(f.source, 'blank')
+  assert.equal(f.state().selected, f.source)
+  const { reveal } = footer.inject().backlinks
+  let calls = 0
+  const anchor = { scrollIntoView(options) { assert.equal(options.block, 'center'); calls++ } }
+  reveal('other', [{ target: 'blank' }], anchor)
+  reveal(f.source, [{ target: 'elsewhere' }], anchor)
+  assert.equal(calls, 0)
+  reveal(f.source, [{ target: 'blank' }], anchor)
+  reveal(f.source, [{ target: 'blank' }], anchor)
+  assert.equal(calls, 1)
+  f.unload()
 })
 
 test('only new inserts remember their own reply, never duplicates, failed edits or draft contents', async () => {

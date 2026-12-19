@@ -13,6 +13,7 @@ Même depuis une réponse ancienne, la référence vise toute la session.
 Vous pouvez modifier le brouillon.
 DSH ne lit un extrait limité qu’à l’envoi du message.
 
+Dans un message envoyé, cliquez sur le titre bleu de la session pour revenir à la discussion d’origine.
 Une fois le message contenant la référence envoyé,
 le titre de la nouvelle discussion apparaît sous la réponse où vous avez cliqué sur l’icône.
 Ce lien n’est visible que par vous. Cliquez sur le titre pour ouvrir la discussion.
