@@ -12,14 +12,14 @@ import { ReturnAction, userActions } from './forward'
 const NS = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
 const LABELS = {
-  zh: { action: '引用到新对话', hint: '按住 {key} 点击可留在此处', archiveHint: '按住 {key} 点击并归档当前会话', done: '已在新对话草稿中', failed: '未能插入会话引用，请重试。', archiveFailed: '已引用到新对话，但未能归档原会话。' },
-  en: { action: 'Reference in new chat', hint: '{key}-click to stay here', archiveHint: '{key}-click to open and archive', done: 'In the new draft', failed: 'Could not insert the session reference. Try again.', archiveFailed: 'Referenced in the new chat, but could not archive the original session.' },
-  ja: { action: '新しいチャットで参照', hint: '{key}＋クリックで移動せずに追加', archiveHint: '{key}＋クリックで開いてアーカイブ', done: '下書きに追加済み', failed: 'セッションの参照を挿入できませんでした。もう一度お試しください。', archiveFailed: '新しいチャットで参照しましたが、元のセッションをアーカイブできませんでした。' },
-  de: { action: 'Im neuen Chat verweisen', hint: '{key}+Klick, um hier zu bleiben', archiveHint: '{key}+Klick zum Öffnen und Archivieren', done: 'Im neuen Entwurf', failed: 'Verweis konnte nicht eingefügt werden. Bitte erneut versuchen.', archiveFailed: 'Im neuen Chat vermerkt, aber die ursprüngliche Sitzung konnte nicht archiviert werden.' },
-  es: { action: 'Citar en un chat nuevo', hint: '{key}+clic para quedarte aquí', archiveHint: '{key}+clic para abrir y archivar', done: 'En el nuevo borrador', failed: 'No se pudo insertar la referencia. Inténtalo de nuevo.', archiveFailed: 'Referenciada en el chat nuevo, pero no se pudo archivar la sesión original.' },
-  fr: { action: 'Citer dans une nouvelle discussion', hint: '{key}+clic pour rester ici', archiveHint: '{key}+clic pour ouvrir et archiver', done: 'Dans le nouveau brouillon', failed: 'Impossible d’insérer la référence. Réessayez.', archiveFailed: 'Référencée dans la nouvelle discussion, mais impossible d’archiver la session d’origine.' },
-  pt: { action: 'Citar em nova conversa', hint: '{key}+clique para ficar aqui', archiveHint: '{key}+clique para abrir e arquivar', done: 'No novo rascunho', failed: 'Não foi possível inserir a referência. Tente novamente.', archiveFailed: 'Citada na nova conversa, mas não foi possível arquivar a sessão original.' },
-  ru: { action: 'Сослаться в новом чате', hint: '{key}+щелчок, чтобы остаться здесь', archiveHint: '{key}+щелчок, чтобы открыть и архивировать', done: 'В новом черновике', failed: 'Не удалось вставить ссылку на сессию. Попробуйте ещё раз.', archiveFailed: 'Ссылка добавлена в новый чат, но исходную сессию не удалось архивировать.' },
+  zh: { action: '引用到新对话', hint: '{key} 留在此处', archiveHint: '{key} 归档当前', done: '已在新对话草稿中', failed: '未能插入会话引用，请重试。', archiveFailed: '已引用到新对话，但未能归档原会话。' },
+  en: { action: 'Reference in new chat', hint: '{key} Stay here', archiveHint: '{key} Archive this', done: 'In the new draft', failed: 'Could not insert the session reference. Try again.', archiveFailed: 'Referenced in the new chat, but could not archive the original session.' },
+  ja: { action: '新しいチャットで参照', hint: '{key} 移動しない', archiveHint: '{key} アーカイブ', done: '下書きに追加済み', failed: 'セッションの参照を挿入できませんでした。もう一度お試しください。', archiveFailed: '新しいチャットで参照しましたが、元のセッションをアーカイブできませんでした。' },
+  de: { action: 'Im neuen Chat verweisen', hint: '{key} Hier bleiben', archiveHint: '{key} Archivieren', done: 'Im neuen Entwurf', failed: 'Verweis konnte nicht eingefügt werden. Bitte erneut versuchen.', archiveFailed: 'Im neuen Chat vermerkt, aber die ursprüngliche Sitzung konnte nicht archiviert werden.' },
+  es: { action: 'Citar en un chat nuevo', hint: '{key} Seguir aquí', archiveHint: '{key} Archivar', done: 'En el nuevo borrador', failed: 'No se pudo insertar la referencia. Inténtalo de nuevo.', archiveFailed: 'Referenciada en el chat nuevo, pero no se pudo archivar la sesión original.' },
+  fr: { action: 'Citer dans une nouvelle discussion', hint: '{key} Rester ici', archiveHint: '{key} Archiver', done: 'Dans le nouveau brouillon', failed: 'Impossible d’insérer la référence. Réessayez.', archiveFailed: 'Référencée dans la nouvelle discussion, mais impossible d’archiver la session d’origine.' },
+  pt: { action: 'Citar em nova conversa', hint: '{key} Ficar aqui', archiveHint: '{key} Arquivar', done: 'No novo rascunho', failed: 'Não foi possível inserir a referência. Tente novamente.', archiveFailed: 'Citada na nova conversa, mas não foi possível arquivar a sessão original.' },
+  ru: { action: 'Сослаться в новом чате', hint: '{key} Остаться', archiveHint: '{key} В архив', done: 'В новом черновике', failed: 'Не удалось вставить ссылку на сессию. Попробуйте ещё раз.', archiveFailed: 'Ссылка добавлена в новый чат, но исходную сессию не удалось архивировать.' },
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -52,9 +52,8 @@ function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t,
   const busy = state === 'busy'
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   const hint = t('hint', { key: mac ? '⌘' : 'Ctrl' })
-  const archiveHint = canArchive ? t('archiveHint', { key: mac ? '⌥' : 'Alt' }) : undefined
-  const description = archiveHint ? `${hint} · ${archiveHint}` : hint
-  return <button type="button" className={NS} aria-label={t('action')} aria-description={state === 'done' ? t('done') : description} aria-busy={busy || undefined}
+  const hints = canArchive ? `${hint} · ${t('archiveHint', { key: mac ? '⌥' : 'Alt' })}` : hint
+  return <button type="button" className={NS} aria-label={t('action')} aria-description={state === 'done' ? t('done') : hints} aria-busy={busy || undefined}
     data-action-ongoing={busy || undefined} disabled={busy}
     onPointerEnter={event => setShowTip(event.pointerType !== 'touch')}
     onPointerLeave={() => setShowTip(false)} onPointerDown={() => setShowTip(false)}
@@ -85,7 +84,7 @@ function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t,
       const left = rect.left + (rect.width - tip.offsetWidth) / 2
       tip.style.left = `${Math.max(8, Math.min(left, innerWidth - tip.offsetWidth - 8))}px`
       tip.style.top = `${rect.bottom + tip.offsetHeight + 8 < innerHeight ? rect.bottom + 8 : rect.top - tip.offsetHeight - 8}px`
-    }}>{t('action')}<br />{hint}{archiveHint && <><br />{archiveHint}</>}</span>}
+    }}>{t('action')}<br />{hints}</span>}
   </button>
 }
 

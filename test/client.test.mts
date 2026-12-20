@@ -118,7 +118,7 @@ test('registers localized user and assistant actions without owning user text an
   assert.equal(Object.keys(labels).length, 8)
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
-    assert.ok(messages.action && messages.hint.includes('{key}') && messages.archiveHint.includes('{key}') && messages.done && messages.failed && messages.archiveFailed && meta.title && meta.description)
+    assert.ok(messages.action && messages.hint.startsWith('{key} ') && messages.archiveHint.startsWith('{key} ') && messages.done && messages.failed && messages.archiveFailed && meta.title && meta.description)
     assert.ok(messages.referenced && messages.choose && messages.more.includes('{count}') && messages.less)
     assert.ok(messages.openSource.includes('{title}'))
     assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
