@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Arrow, LinkStyles } from './arrow'
 import { createArchiveViewer, linkDestination } from './archives'
+import { ARCHIVE_SAFE } from '@miorin/dsh-session-list/archive'
 
 export const tail = 'conversation.chat.turnTail'
 type Tail = PropsRuntime<typeof tail> & PropsLocale<'dsh-session-mention'>
@@ -147,7 +148,8 @@ function LinkList(props: Props & { links: Link[] }) {
     title={item.displayTitle} onClick={() => sessions.open(item.id)}>
     <Arrow /><span>{t('referenced')} ·&nbsp;</span><span className="dsh-mention-link">{item.displayTitle}</span>
   </button>
-  return <div className="dsh-mention-backlinks" ref={root}>
+  // Backlinks only navigate, so they also work in a read-only archive.
+  return <div className="dsh-mention-backlinks" {...{ [ARCHIVE_SAFE]: '' }} ref={root}>
     <LinkStyles />
     <div>
       {row(first)}

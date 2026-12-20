@@ -13,6 +13,9 @@
 刷新页面或停用插件前需先打开草稿。有 `workspace/archiveSession` 权限时，
 ⌥（非 Mac 为 Alt）点击在 `openWorkspace` 成功切换到新草稿后调用 `uiWorkspace.archiveSession` 归档原会话；
 归档失败时在新草稿提示，不覆盖草稿或强制停止运行中的任务。
+原会话已在工作区归档集合中时不提供这一修饰键。
+引用按钮、返回链接与选择器以及反向链接列表标注共享包的 `ARCHIVE_SAFE`，归档查看器据此在只读正文中放行，
+规则见[共享会话列表的接入说明](../../../packages/dsh-session-list/docs/ecosystem.md)。
 
 DSH 0.3.0-rc.4 的 `addReferences` 会在选区后插入。
 先在文末执行一次带版本校验的空文本编辑，再由原生输入框处理分隔符和引用。

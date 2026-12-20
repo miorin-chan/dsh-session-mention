@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useEffect, useState } from 'react'
+import { ARCHIVE_SAFE } from '@miorin/dsh-session-list/archive'
 import { createMentionAction, mentionMode } from './mention'
 import { Backlinks, createBacklinks, messages, tail } from './backlinks'
 import { ReturnAction, userActions } from './forward'
@@ -33,11 +34,13 @@ type Props = PropsRuntime<typeof slot> & PropsLocale<typeof NS> & { mention: Ret
 function MentionAction(props: Props) {
   const { sessionId, useWorkspaces } = props
   const workspace = useWorkspaces(s => s.items.find(item => item.sessionIds.includes(sessionId))?.workspaceId)
-  return workspace ? <MentionButton {...props} workspace={workspace} /> : null
+  const archived = useWorkspaces(s => s.archivedSessionIds.includes(sessionId))
+  return workspace ? <MentionButton {...props} workspace={workspace} archived={archived} /> : null
 }
 
-function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t, mention, workspace }: Props & {
+function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t, mention, workspace, archived }: Props & {
   workspace: Parameters<Props['mention']>[1]
+  archived: boolean
 }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
   useEffect(() => {
@@ -47,13 +50,15 @@ function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t,
   }, [state])
   const [showTip, setShowTip] = useState(false)
   const canCreate = useWorkspaceAccess(workspace, 'session/create')
-  const canArchive = useAccess('workspace/archiveSession')
+  // An archived source is already where Alt would send it.
+  const canArchive = useAccess('workspace/archiveSession') && !archived
   if (!canCreate) return null
   const busy = state === 'busy'
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   const hint = t('hint', { key: mac ? '⌘' : 'Ctrl' })
   const hints = canArchive ? `${hint} · ${t('archiveHint', { key: mac ? '⌥' : 'Alt' })}` : hint
-  return <button type="button" className={NS} aria-label={t('action')} aria-description={state === 'done' ? t('done') : hints} aria-busy={busy || undefined}
+  // Referencing starts a new chat and leaves this one unchanged, so it also works in a read-only archive.
+  return <button type="button" className={NS} {...{ [ARCHIVE_SAFE]: '' }} aria-label={t('action')} aria-description={state === 'done' ? t('done') : hints} aria-busy={busy || undefined}
     data-action-ongoing={busy || undefined} disabled={busy}
     onPointerEnter={event => setShowTip(event.pointerType !== 'touch')}
     onPointerLeave={() => setShowTip(false)} onPointerDown={() => setShowTip(false)}

@@ -1,5 +1,6 @@
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useId, useMemo } from 'react'
+import { ARCHIVE_SAFE } from '@miorin/dsh-session-list/archive'
 import { referencesFor, sourceIds, sourceOptions } from './sources'
 import { Arrow, LinkStyles } from './arrow'
 import { type createBacklinks, useLinkedSessions } from './backlinks'
@@ -26,11 +27,12 @@ function SourceButton(props: Props & { ids: ReturnType<typeof sourceIds> }) {
   const action = multiple ? t('choose') : t('openSource', { title: first.title })
   return <>
     <LinkStyles />
-    <button type="button" className="dsh-mention-return" aria-label={action} title={action}
+    {/* Jumping to the source only navigates, so it also works in a read-only archive. */}
+    <button type="button" className="dsh-mention-return" {...{ [ARCHIVE_SAFE]: '' }} aria-label={action} title={action}
       popoverTarget={multiple ? picker : undefined} onClick={multiple ? undefined : () => sessions.open(first.id)}>
       <Arrow reverse />
     </button>
-    {multiple && <div popover="auto" id={picker} className="dsh-mention-picker" aria-label={action}>
+    {multiple && <div popover="auto" id={picker} className="dsh-mention-picker" {...{ [ARCHIVE_SAFE]: '' }} aria-label={action}>
       {available.map(({ id, title }) => <button type="button" className="dsh-mention-jump" key={id}
         title={title} onClick={event => {
           event.currentTarget.parentElement?.hidePopover()
