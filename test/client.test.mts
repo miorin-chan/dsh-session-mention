@@ -14,6 +14,8 @@ const slot = 'conversation.chat.assistant-actions'
 const tail = 'conversation.chat.turnTail'
 const userActions = 'conversation.chat.user-actions'
 const viewer = 'miorinArchivedSessionViewer'
+const read = 'session/events'
+const follow = 'session/follow'
 const requests = []
 const require = createRequire(import.meta.url)
 let entry
@@ -176,17 +178,18 @@ function navigation(t) {
   }
   const opened = []
   f.ctx.uiWorkspace.openSession = id => opened.push(id)
-  const grants = new Set(['old', 'later'])
-  const access = new Map()
+  const grants = new Map([read, follow].map(endpoint => [endpoint, new Set(['old', 'later'])]))
+  const access = new Set()
   f.ctx.uiSession = { whenAccess(id, endpoint, allow) {
-    assert.equal(endpoint, 'session/events')
-    assert.ok(!access.has(id))
-    let revoke = grants.has(id) ? allow() : undefined
-    access.set(id, enabled => {
-      revoke?.()
-      revoke = enabled ? allow() : undefined
-    })
-    return () => { access.delete(id); revoke?.() }
+    assert.ok(grants.has(endpoint))
+    let revoke
+    const watch = { id, endpoint, update() {
+      if (grants.get(endpoint).has(id)) revoke ??= allow()
+      else { revoke?.(); revoke = undefined }
+    } }
+    access.add(watch)
+    watch.update()
+    return () => { if (access.delete(watch)) revoke?.() }
   } }
   const archives = backlinks.observeArchives(workspace.archivedSessionIds)
   const snapshots = []
@@ -194,6 +197,11 @@ function navigation(t) {
   t.after(async () => { stop(); f.unload(); await cordis.fiber.dispose() })
   return {
     ...f, workspace, access, archives, snapshots, opened, backlinks, stop,
+    setAccess(id, endpoint, enabled) {
+      if (enabled) grants.get(endpoint).add(id)
+      else grants.get(endpoint).delete(id)
+      for (const watch of access) if (watch.id === id && watch.endpoint === endpoint) watch.update()
+    },
     async provide(service) {
       const provider = await cordis.plugin(child => { child.provide(viewer, service) })
       return () => provider.dispose()
@@ -269,7 +277,7 @@ test('the mention plugin mounts after the viewer and releases active grants on u
   const { backlinks } = slots.get(userActions)
   const archives = backlinks.observeArchives(['old'])
   const stop = archives.subscribe(() => {})
-  assert.equal(grants, 1)
+  assert.equal(grants, 2)
   assert.equal(backlinks.open('old', archives, 'next'), true)
   await consumer.dispose()
   assert.equal(slots.size, 0)
@@ -293,14 +301,66 @@ test('a read-only jump clears any pending ordinary reveal and never schedules a 
   assert.deepEqual(f.opened, ['current', 'current'])
 })
 
+test('both directions require read and follow, in either grant order and across viewer restarts', async t => {
+  const f = navigation(t)
+  const viewed = []
+  const service = { open(id) { viewed.push(id); return true } }
+  f.setAccess('old', follow, false)
+  f.setAccess('later', read, false)
+  const remove = await f.provide(service)
+  assert.deepEqual(f.snapshots.at(-1), [])
+  for (const [id, missing] of [['old', follow], ['later', read]]) {
+    assert.equal(f.source(id), false)
+    assert.equal(f.target(id), false)
+    f.setAccess(id, missing, true)
+    assert.deepEqual(f.snapshots.at(-1), [id])
+    assert.equal(f.source(id), true)
+    assert.equal(f.target(id), true)
+    f.setAccess(id, missing, false)
+    assert.deepEqual(f.snapshots.at(-1), [])
+    assert.equal(f.source(id), false)
+    assert.equal(f.target(id), false)
+  }
+  await remove()
+  assert.equal(f.access.size, 0)
+  f.setAccess('old', follow, true)
+  assert.equal(f.source('old'), false)
+  await f.provide(service)
+  assert.deepEqual(f.snapshots.at(-1), ['old'])
+  assert.equal(f.target('old'), true)
+  assert.equal(f.source('later'), false)
+  assert.deepEqual(viewed, ['old', 'old', 'later', 'later', 'old'])
+  assert.deepEqual(f.opened, [])
+})
+
+test('archived targets must stay listed while ordinary manual references still open drafts', async t => {
+  const f = navigation(t)
+  const viewed = []
+  await f.provide({ open(id) { viewed.push(id); return true } })
+  const valid = f.byId.old
+  for (const excluded of [{ origin: 'side' }, { origin: 'subagent' }, { blank: true }, { id: 'other' }]) {
+    f.byId.old = { ...valid, ...excluded }
+    assert.deepEqual(f.options(), [{ id: 'current', title: '同名' }])
+    assert.equal(f.source('old'), false)
+    assert.equal(f.target('old'), false)
+  }
+  f.byId.old = valid
+  assert.equal(f.source('old'), true)
+  assert.equal(f.target('old'), true)
+  assert.equal(f.source('blank'), true)
+  assert.equal(f.target('blank'), false)
+  assert.deepEqual(viewed, ['old', 'old'])
+  assert.deepEqual(f.opened, ['blank'])
+})
+
 test('permission changes, pending archive state, deletion and unmount invalidate stale clicks', async t => {
   const f = navigation(t)
   const viewed = []
   await f.provide({ open(id) { viewed.push(id); return true } })
-  f.access.get('old')(false)
+  f.setAccess('old', read, false)
   assert.deepEqual(f.options(), [{ id: 'current', title: '同名' }])
   assert.equal(f.source('old'), false)
-  f.access.get('old')(true)
+  f.setAccess('old', read, true)
   assert.equal(f.source('old'), true)
   f.workspace.phase = 'pending'
   assert.equal(f.target('later'), false)
@@ -323,10 +383,36 @@ test('permission changes, pending archive state, deletion and unmount invalidate
   assert.deepEqual(f.opened, ['later'])
 })
 
+test('refusal hides one id across mounted lists, then a new grant restores only eligible links', async t => {
+  const f = navigation(t)
+  const other = f.backlinks.observeArchives(['old', 'later'])
+  const stop = other.subscribe(() => {})
+  t.after(stop)
+  const viewed = []
+  const remove = await f.provide({ open(id) { viewed.push(id); return viewed.length !== 1 } })
+  assert.equal(f.source('old'), false)
+  for (const list of [f.archives, other]) assert.deepEqual([...list.getSnapshot()], ['later'])
+  assert.equal(f.backlinks.open('old', other), false)
+  assert.equal(f.target('later'), true)
+  f.setAccess('old', follow, false)
+  f.setAccess('old', read, false)
+  f.setAccess('old', follow, true)
+  assert.equal(f.source('old'), false)
+  f.setAccess('old', read, true)
+  assert.equal(f.backlinks.open('old', other), true)
+  assert.equal(f.source('old'), true)
+  assert.deepEqual(viewed, ['old', 'later', 'old', 'old'])
+  await remove()
+  assert.equal(f.access.size, 0)
+  for (const list of [f.archives, other]) assert.equal(list.getSnapshot().size, 0)
+  assert.deepEqual(f.opened, [])
+})
+
 test('refusal, broken services and incompatible methods never fall through to ordinary navigation', async t => {
   const f = navigation(t)
   for (const broken of [{}, { open: true }, { get open() { throw new Error('gone') } }]) {
     const remove = await f.provide(broken)
+    assert.equal(f.access.size, 0)
     assert.equal(f.archives.getSnapshot().size, 0)
     assert.equal(f.source('old'), false)
     await remove()
@@ -335,6 +421,10 @@ test('refusal, broken services and incompatible methods never fall through to or
     const remove = await f.provide({ open })
     assert.equal(f.archives.getSnapshot().has('later'), true)
     assert.equal(f.target('later'), false)
+    assert.equal(f.access.size, 0)
+    f.setAccess('old', follow, false)
+    f.setAccess('old', follow, true)
+    assert.equal(f.source('old'), false)
     assert.equal(f.archives.getSnapshot().size, 0)
     await remove()
   }
