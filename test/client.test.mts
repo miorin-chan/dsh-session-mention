@@ -3,13 +3,17 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import vm from 'node:vm'
+import { Context } from '@deepseek-ai/cordis'
 import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference/grammar'
+import { linkDestination } from '../src/client/archives.ts'
 import { mentionMode } from '../src/client/mention.ts'
+import { sourceOptions } from '../src/client/sources.ts'
 
 const ns = 'dsh-session-mention'
 const slot = 'conversation.chat.assistant-actions'
 const tail = 'conversation.chat.turnTail'
 const userActions = 'conversation.chat.user-actions'
+const viewer = 'miorinArchivedSessionViewer'
 const requests = []
 const require = createRequire(import.meta.url)
 let entry
@@ -28,7 +32,7 @@ const plugin = entry.factory(id => {
   return require(id)
 })
 
-function fixture() {
+function fixture(cordis) {
   const source = '源/1'
   const summary = { id: source, title: '标题 ] \\ [甲]' }
   const byId = { [source]: summary, blank: { id: 'blank', blank: true, retainedBy: {} } }
@@ -56,6 +60,12 @@ function fixture() {
   const publish = () => listeners.forEach(fn => fn())
   const ctx = {
     effect(install) { effects.push(install()) },
+    inject(deps, install) {
+      assert.deepEqual([...deps], [viewer])
+      return cordis?.inject(deps, install)
+    },
+    get: key => cordis?.get(key),
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', archivedSessionIds: [] }) } },
     locale: { register(id, value) {
       assert.equal(id, ns)
       labels = value
@@ -137,7 +147,8 @@ test('returning from a mention only reveals the matching backlink once', async (
   const f = fixture()
   await f.run()
   const { forward, footer } = f.state()
-  forward.inject().openSource(f.source, 'blank')
+  const { backlinks } = forward.inject()
+  backlinks.open(f.source, backlinks.observeArchives([]), 'blank')
   assert.equal(f.state().selected, f.source)
   const { reveal } = footer.inject().backlinks
   let calls = 0
@@ -149,6 +160,195 @@ test('returning from a mention only reveals the matching backlink once', async (
   reveal(f.source, [{ target: 'blank' }], anchor)
   assert.equal(calls, 1)
   f.unload()
+})
+
+function navigation(t) {
+  const cordis = new Context()
+  const f = fixture(cordis)
+  const { forward, footer } = f.state()
+  const { backlinks } = forward.inject()
+  assert.equal(backlinks, footer.inject().backlinks)
+  assert.ok(!plugin.inject.includes(viewer))
+  const workspace = { phase: 'ready', archivedSessionIds: ['old', 'later', 'private'] }
+  f.ctx.workspaces.list.getSnapshot = () => workspace
+  for (const id of ['old', 'later', 'private', 'current', 'next']) {
+    f.byId[id] = { id, displayTitle: id === 'old' || id === 'current' ? '同名' : id }
+  }
+  const opened = []
+  f.ctx.uiWorkspace.openSession = id => opened.push(id)
+  const grants = new Set(['old', 'later'])
+  const access = new Map()
+  f.ctx.uiSession = { whenAccess(id, endpoint, allow) {
+    assert.equal(endpoint, 'session/events')
+    assert.ok(!access.has(id))
+    let revoke = grants.has(id) ? allow() : undefined
+    access.set(id, enabled => {
+      revoke?.()
+      revoke = enabled ? allow() : undefined
+    })
+    return () => { access.delete(id); revoke?.() }
+  } }
+  const archives = backlinks.observeArchives(workspace.archivedSessionIds)
+  const snapshots = []
+  const stop = archives.subscribe(() => snapshots.push([...archives.getSnapshot()]))
+  t.after(async () => { stop(); f.unload(); await cordis.fiber.dispose() })
+  return {
+    ...f, workspace, access, archives, snapshots, opened, backlinks, stop,
+    async provide(service) {
+      const provider = await cordis.plugin(child => { child.provide(viewer, service) })
+      return () => provider.dispose()
+    },
+    source: id => forward.inject().backlinks.open(id, archives, 'next'),
+    target: id => footer.inject().backlinks.open(id, archives),
+    options() {
+      return sourceOptions(['old', 'private', 'missing', 'current'], id =>
+        linkDestination(id, f.byId, workspace.archivedSessionIds, archives.getSnapshot(), 'next')?.session.displayTitle)
+    },
+  }
+}
+
+test('Cordis viewer toggles update mounted links in both directions and preserve same-title source order', async t => {
+  const f = navigation(t)
+  const viewed = []
+  const hidden = [{ id: 'current', title: '同名' }]
+  const { forward, footer } = f.state()
+  assert.deepEqual(f.options(), hidden)
+  assert.equal(f.source('old'), false)
+  assert.equal(f.target('later'), false)
+  for (const generation of [1, 2]) {
+    const remove = await f.provide({ open(id) { viewed.push([generation, id]); return true } })
+    assert.deepEqual(f.snapshots.at(-1), ['old', 'later'])
+    assert.deepEqual(f.options(), [{ id: 'old', title: '1 · 同名' }, { id: 'current', title: '4 · 同名' }])
+    assert.equal(f.source('old'), true)
+    assert.equal(f.target('later'), true)
+    assert.equal(f.source('private'), false)
+    assert.equal(f.target('private'), false)
+    assert.equal(f.source('current'), true)
+    assert.equal(f.target('next'), true)
+    await remove()
+    assert.equal(f.access.size, 0)
+    assert.deepEqual(f.snapshots.at(-1), [])
+    assert.deepEqual(f.options(), hidden)
+    assert.equal(f.source('old'), false)
+    assert.equal(f.target('later'), false)
+    assert.equal(f.state().forward, forward)
+    assert.equal(f.state().footer, footer)
+  }
+  assert.deepEqual(viewed, [[1, 'old'], [1, 'later'], [2, 'old'], [2, 'later']])
+  assert.deepEqual(f.opened, ['current', 'next', 'current', 'next'])
+  assert.deepEqual(f.archived, [])
+})
+
+test('the mention plugin mounts after the viewer and releases active grants on unload', async t => {
+  const ctx = new Context()
+  t.after(() => ctx.fiber.dispose())
+  const slots = new Map()
+  const opened = []
+  let grants = 0
+  ctx.provide(viewer, { open(id) { opened.push(id); return true } })
+  ctx.provide('locale', { register: () => () => {} })
+  ctx.provide('slots', {
+    inject: (_name, install) => install(),
+    register(options) {
+      slots.set(options.name, options.inject())
+      return () => { slots.delete(options.name) }
+    },
+  })
+  ctx.provide('sessions', { list: {
+    subscribe: () => () => {}, getSnapshot: () => ({ byId: { old: { id: 'old' } } }),
+  } })
+  ctx.provide('workspaces', { list: { getSnapshot: () => ({ phase: 'ready', archivedSessionIds: ['old'] }) } })
+  ctx.provide('uiSession', { whenAccess(_id, _action, allow) {
+    const revoke = allow()
+    grants++
+    return () => { grants--; revoke() }
+  } })
+  ctx.provide('uiWorkspace', { openSession: () => assert.fail('ordinary navigation') })
+  ctx.provide('conversation', {})
+  const consumer = await ctx.plugin(plugin)
+  const { backlinks } = slots.get(userActions)
+  const archives = backlinks.observeArchives(['old'])
+  const stop = archives.subscribe(() => {})
+  assert.equal(grants, 1)
+  assert.equal(backlinks.open('old', archives, 'next'), true)
+  await consumer.dispose()
+  assert.equal(slots.size, 0)
+  assert.equal(grants, 0)
+  assert.equal(archives.getSnapshot().size, 0)
+  assert.equal(backlinks.open('old', archives, 'next'), false)
+  assert.deepEqual(opened, ['old'])
+  stop()
+  assert.equal(grants, 0)
+})
+
+test('a read-only jump clears any pending ordinary reveal and never schedules a new one', async t => {
+  const f = navigation(t)
+  const anchor = { scrollIntoView() { assert.fail('unexpected reveal') } }
+  await f.provide({ open: () => true })
+  for (const jump of [() => f.source('old'), () => f.target('later')]) {
+    f.source('current')
+    assert.equal(jump(), true)
+    for (const id of ['current', 'old', 'later']) f.backlinks.reveal(id, [{ target: 'next' }], anchor)
+  }
+  assert.deepEqual(f.opened, ['current', 'current'])
+})
+
+test('permission changes, pending archive state, deletion and unmount invalidate stale clicks', async t => {
+  const f = navigation(t)
+  const viewed = []
+  await f.provide({ open(id) { viewed.push(id); return true } })
+  f.access.get('old')(false)
+  assert.deepEqual(f.options(), [{ id: 'current', title: '同名' }])
+  assert.equal(f.source('old'), false)
+  f.access.get('old')(true)
+  assert.equal(f.source('old'), true)
+  f.workspace.phase = 'pending'
+  assert.equal(f.target('later'), false)
+  assert.equal(f.source('current'), false)
+  f.workspace.phase = 'ready'
+  f.workspace.archivedSessionIds.push('current')
+  assert.equal(f.source('current'), false)
+  f.workspace.archivedSessionIds = ['old', 'private']
+  assert.equal(f.target('later'), true)
+  delete f.byId.old
+  assert.equal(f.source('old'), false)
+  f.byId.next.blank = true
+  assert.equal(f.target('next'), false)
+  f.stop()
+  assert.equal(f.access.size, 0)
+  assert.equal(f.archives.getSnapshot().size, 0)
+  f.unload()
+  assert.equal(f.backlinks.open('current', f.archives, 'next'), false)
+  assert.deepEqual(viewed, ['old'])
+  assert.deepEqual(f.opened, ['later'])
+})
+
+test('refusal, broken services and incompatible methods never fall through to ordinary navigation', async t => {
+  const f = navigation(t)
+  for (const broken of [{}, { open: true }, { get open() { throw new Error('gone') } }]) {
+    const remove = await f.provide(broken)
+    assert.equal(f.archives.getSnapshot().size, 0)
+    assert.equal(f.source('old'), false)
+    await remove()
+  }
+  for (const open of [() => { throw new Error('unloaded') }, () => 1, async () => true, async () => { throw new Error('async') }]) {
+    const remove = await f.provide({ open })
+    assert.equal(f.archives.getSnapshot().has('later'), true)
+    assert.equal(f.target('later'), false)
+    assert.equal(f.archives.getSnapshot().size, 0)
+    await remove()
+  }
+  const service = { open: id => id === 'later' }
+  await f.provide(service)
+  assert.equal(f.source('old'), false)
+  assert.deepEqual([...f.archives.getSnapshot()], ['later'])
+  assert.equal(f.target('later'), true)
+  service.open = undefined
+  assert.equal(f.target('later'), false)
+  assert.equal(f.archives.getSnapshot().size, 0)
+  assert.deepEqual(f.opened, [])
+  assert.equal(f.target('next'), true)
+  assert.deepEqual(f.opened, ['next'])
 })
 
 test('only new inserts remember their own reply, never duplicates, failed edits or draft contents', async () => {

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Arrow, LinkStyles } from './arrow'
+import { createArchiveViewer, linkDestination } from './archives'
 
 export const tail = 'conversation.chat.turnTail'
 type Tail = PropsRuntime<typeof tail> & PropsLocale<'dsh-session-mention'>
@@ -31,6 +32,7 @@ function isLink(value: unknown): value is Link {
 
 // All mounted replies of one conversation share a single request and snapshot.
 export function createBacklinks(ctx: Context, signal: AbortSignal) {
+  const observeArchives = createArchiveViewer(ctx, signal)
   const visible = new Map<SessionId, { links: Link[], listeners: Set<() => void>, request?: AbortController }>()
   async function load(source: SessionId) {
     const view = visible.get(source)
@@ -78,10 +80,18 @@ export function createBacklinks(ctx: Context, signal: AbortSignal) {
   }
   let landing: { source: SessionId, target: SessionId, expires: number } | undefined
   return {
-    subscribe, remember,
-    openSource(source: SessionId, target: SessionId) {
-      landing = { source, target, expires: Date.now() + 5000 }
-      ctx.uiWorkspace.openSession(source)
+    subscribe, remember, observeArchives,
+    open(id: SessionId, archives: ReturnType<typeof observeArchives>, from?: SessionId) {
+      landing = undefined
+      if (signal.aborted) return false
+      const { byId } = ctx.sessions.list.getSnapshot()
+      const { phase, archivedSessionIds } = ctx.workspaces.list.getSnapshot()
+      const destination = linkDestination(id, byId, phase === 'ready' ? archivedSessionIds : undefined, archives.getSnapshot(), from)
+      if (!destination) return false
+      if (destination.isArchived) return archives.open(id)
+      if (from) landing = { source: id, target: from, expires: Date.now() + 5000 }
+      ctx.uiWorkspace.openSession(id)
+      return true
     },
     reveal(source: SessionId, links: Link[], element: HTMLElement) {
       if (landing?.source !== source || landing.expires < Date.now() || signal.aborted) return
@@ -92,34 +102,49 @@ export function createBacklinks(ctx: Context, signal: AbortSignal) {
       element.scrollIntoView({ block: 'center' })
     },
     snapshot: (source: SessionId) => visible.get(source)?.links ?? empty,
-    open: (target: SessionId) => ctx.uiWorkspace.openSession(target),
   }
 }
 
 type Props = Tail & { backlinks: ReturnType<typeof createBacklinks> }
+
+export function useLinkedSessions(
+  { useSessions, useWorkspaces, backlinks }: Pick<Props, 'useSessions' | 'useWorkspaces' | 'backlinks'>,
+  ids: readonly SessionId[], from?: SessionId,
+) {
+  const byId = useSessions(snapshot => snapshot.byId)
+  const archived = useWorkspaces(snapshot => snapshot.phase === 'ready' ? snapshot.archivedSessionIds : undefined)
+  const archives = useMemo(() => backlinks.observeArchives(ids.filter(id => archived?.includes(id))), [backlinks, ids, archived])
+  const readable = useSyncExternalStore(archives.subscribe, archives.getSnapshot)
+  return {
+    get: (id: SessionId) => linkDestination(id, byId, archived, readable, from)?.session,
+    open: (id: SessionId) => backlinks.open(id, archives, from),
+  }
+}
 
 export function Backlinks(props: Props) {
   const { turn, sessionId, backlinks } = props
   const message = turn.data.get('turn-tail')?.closing?.finalNode.messageId
   const subscribe = useCallback((notify: () => void) => backlinks.subscribe(sessionId, notify), [sessionId, backlinks])
   const links = useSyncExternalStore(subscribe, () => backlinks.snapshot(sessionId))
-  if (!message || !links.some(link => link.message === message)) return null
-  return <LinkList {...props} key={message} links={links.filter(link => link.message === message)} />
+  const matching = useMemo(() => links.filter(link => link.message === message), [links, message])
+  if (!message || !matching.length) return null
+  return <LinkList {...props} key={message} links={matching} />
 }
 
-function LinkList({ links, backlinks, sessionId, t, useSessions, useWorkspaces }: Props & { links: Link[] }) {
+function LinkList(props: Props & { links: Link[] }) {
+  const { links, backlinks, sessionId, t } = props
+  const ids = useMemo(() => links.map(link => link.target), [links])
+  const sessions = useLinkedSessions(props, ids)
+  const targets = ids.map(sessions.get).filter(item => item !== undefined)
+  const [first, ...others] = targets
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (root.current) backlinks.reveal(sessionId, links, root.current)
-  }, [sessionId, links, backlinks])
+  }, [sessionId, links, backlinks, first?.id])
   const [expanded, setExpanded] = useState(false)
-  const byId = useSessions(snapshot => snapshot.byId)
-  const archived = useWorkspaces(snapshot => snapshot.archivedSessionIds)
-  const targets = links.map(link => byId[link.target]).filter(item => item && !item.blank && !archived.includes(item.id))
-  const [first, ...others] = targets
   if (!first) return null
   const row = (item: typeof first) => <button type="button" className="dsh-mention-jump" key={item.id}
-    title={item.displayTitle} onClick={() => backlinks.open(item.id)}>
+    title={item.displayTitle} onClick={() => sessions.open(item.id)}>
     <Arrow /><span>{t('referenced')} ·&nbsp;</span><span className="dsh-mention-link">{item.displayTitle}</span>
   </button>
   return <div className="dsh-mention-backlinks" ref={root}>

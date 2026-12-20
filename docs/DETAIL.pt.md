@@ -19,3 +19,7 @@ Depois que você envia a mensagem com a referência,
 o título da nova conversa aparece abaixo da resposta em que você clicou no ícone.
 Só você vê esse link. Clique em ↗ ou no título para abrir a conversa.
 Se houver várias, você pode expandir a lista.
+
+Com o visualizador de sessões arquivadas ativo, ↙ e ↗ também abrem em modo somente leitura
+as conversas arquivadas às quais você tem acesso.
+Elas continuam arquivadas. Se você desativar o visualizador, esses links ficarão ocultos.

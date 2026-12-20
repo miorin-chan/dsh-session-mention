@@ -20,3 +20,7 @@ Erst wenn Sie eine Nachricht mit dem Verweis senden, erscheint der Titel des neu
 bei der Sie auf das Symbol geklickt haben.
 Nur Sie sehen diesen Link. Klicken Sie auf ↗ oder den Titel, um den Chat zu öffnen.
 Bei mehreren Chats können Sie die Liste aufklappen.
+
+Mit aktivierter Archivansicht öffnen ↙ und ↗ auch archivierte Chats, die Sie lesen dürfen.
+Die Chats bleiben schreibgeschützt im Archiv.
+Ohne die Archivansicht sind diese Links ausgeblendet.

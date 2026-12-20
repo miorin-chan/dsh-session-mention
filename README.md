@@ -12,6 +12,10 @@ After you send the reference, the new chat’s title appears under the original 
 Only you can see this link. Click ↗ or the title to open the chat.
 If several chats are linked, expand the list to see them all.
 
+Enable the archived session viewer to follow ↙ and ↗ to archived chats you can read.
+They open read-only and stay archived.
+With the viewer off, those links are hidden.
+
 For DeepSeek Harness 0.3.0 starting with rc.4.
 Enable **Reference in new chat** in the Session Modular Improvement Plan if your bundle includes it.
 You only need one copy.

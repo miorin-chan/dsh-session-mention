@@ -32,6 +32,7 @@
     "docs/README.md",
     "docs/DETAIL.*.md",
     "README.zh.md",
+    "CHANGELOG.md",
     "DESIGN.md"
   ],
   "engines": {
@@ -48,6 +49,8 @@
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-api-workspace-controller",
+        "@deepseek-ai/dsh-client-ui-session",
         "@deepseek-ai/dsh-client-ui-workspace",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-reference"

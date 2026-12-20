@@ -20,3 +20,7 @@ Une fois le message contenant la référence envoyé,
 le titre de la nouvelle discussion apparaît sous la réponse où vous avez cliqué sur l’icône.
 Ce lien n’est visible que par vous. Cliquez sur ↗ ou sur le titre pour ouvrir la discussion.
 S’il y a plusieurs discussions, vous pouvez dérouler la liste.
+
+Avec la visionneuse de sessions archivées,
+↙ et ↗ ouvrent aussi en lecture seule les discussions archivées auxquelles vous avez accès.
+Elles restent archivées. Ces liens sont masqués lorsque la visionneuse est désactivée.

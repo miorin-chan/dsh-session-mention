@@ -19,3 +19,7 @@ Cuando envíes un mensaje con la referencia,
 verás el título del chat nuevo bajo la respuesta donde hiciste clic en el icono.
 Solo tú ves este enlace. Haz clic en ↗ o en el título para abrir el chat.
 Si hay varios, puedes desplegar la lista.
+
+Con el visor de sesiones archivadas activo,
+↙ y ↗ también abren en modo de solo lectura los chats archivados a los que tienes acceso.
+Siguen archivados. Al desactivar el visor, se ocultan esos enlaces.
