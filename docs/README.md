@@ -17,7 +17,7 @@
 引用按钮、返回链接与选择器以及反向链接列表标注共享包的 `ARCHIVE_SAFE`，归档查看器据此在只读正文中放行，
 规则见[共享会话列表的接入说明](../../../packages/dsh-session-list/docs/ecosystem.md)。
 
-DSH 0.3.0-rc.4 的 `addReferences` 会在选区后插入。
+当前 DSH 的 `addReferences` 会在选区后插入。
 先在文末执行一次带版本校验的空文本编辑，再由原生输入框处理分隔符和引用。
 计算位置时每个引用、命令和摘录占一个字符。
 摘录长度依赖当前输入实现可读的 `draftSnapshot.quotes`，升级时需复查。
@@ -26,7 +26,7 @@ DSH 0.3.0-rc.4 的 `addReferences` 会在选区后插入。
 ## 从消息返回原会话
 
 [返回按钮](../src/client/forward.tsx)通过 `conversation.chat.user-actions` 获取 `messageId`。
-DSH 0.3.0-rc.4 仅为有持久标识的普通用户消息提供该插槽，临时回显和运行中插入的引导消息没有这个入口。
+当前 DSH 仅为有持久标识的普通用户消息提供该插槽，临时回显和运行中插入的引导消息没有这个入口。
 正文、蓝色标签和灰色引用摘要由 DSH 处理。
 
 [来源索引](../src/client/sources.ts)沿用 DSH 的消息关联规则，把用户消息与序号紧随其后的 `session-reference` 上下文配对。

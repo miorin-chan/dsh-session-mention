@@ -16,7 +16,6 @@ Enable **View archived chats** to open archived chats read-only with ↙ and ↗
 They stay archived. These links disappear if the viewer is off or you lose permission
 to read the history or follow updates.
 
-For DeepSeek Harness 0.3.0 starting with rc.4.
 Enable **Reference in new chat** in the Session Modular Improvement Plan if your bundle includes it.
 You only need one copy.
 
