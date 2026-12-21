@@ -5,6 +5,7 @@
     {
       "id": "enabled",
       "control": "switch",
+      "group": "@miorin/dsh-atlas-profile#continue",
       "title": {
         "de": "Verweis im neuen Chat",
         "en": "Reference in new chat",
