@@ -26,10 +26,7 @@ Enable **View archived chats** to open archived chats read-only with ↙ and ↗
 They stay archived. These links disappear if the viewer is off or you lose permission
 to read the history or follow updates.
 
-Enable **Reference in new chat** in the Session Modular Improvement Plan if your bundle includes it.
-You only need one copy.
-
-For a standalone installation, select the built plugin directory in **Plugins** > **Add plugin**.
+Select the built plugin directory in **Plugins** > **Add plugin** and enable **Reference in new chat**.
 The build includes the archive and catalog helpers it needs.
 
 To build from source, keep `@miorin/dsh-session-list` at `../../packages/dsh-session-list` relative to this plugin.
