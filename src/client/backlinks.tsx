@@ -19,7 +19,7 @@ export const messages = {
   es: { openSource: 'Abrir el chat original «{title}»', referenced: 'Citado en', choose: 'Elegir sesión referenciada', more: '{count} chats en total', less: 'Ver menos' },
   fr: { openSource: 'Ouvrir la discussion d’origine « {title} »', referenced: 'Cité dans', choose: 'Choisir une session référencée', more: '{count} discussions au total', less: 'Réduire' },
   pt: { openSource: 'Abrir a conversa original “{title}”', referenced: 'Citado em', choose: 'Escolher sessão referenciada', more: '{count} conversas no total', less: 'Ver menos' },
-  ru: { openSource: 'Открыть исходный чат «{title}»', referenced: 'Упоминание в чате', choose: 'Выбрать исходную сессию', more: 'Всего чатов: {count}', less: 'Свернуть' },
+  ru: { openSource: 'Открыть исходный чат «{title}»', referenced: 'Упоминание в чате', choose: 'Выбрать исходный сеанс', more: 'Всего чатов: {count}', less: 'Свернуть' },
 }
 
 function endpoint() {
