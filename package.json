@@ -1,7 +1,6 @@
 {
   "name": "@miorin/dsh-session-mention",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Collect session references in a new chat draft from the reply toolbar.",
   "type": "module",
@@ -94,5 +93,17 @@
     "react": "19.3.1",
     "typescript": "5.7.3",
     "zod": "4.6.6"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-session-mention.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-session-mention#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-session-mention/issues"
   }
 }
