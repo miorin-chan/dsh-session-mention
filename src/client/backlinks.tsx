@@ -14,12 +14,12 @@ const empty: Link[] = []
 export const messages = {
   zh: { openSource: '打开原会话「{title}」', referenced: '被引用于', choose: '选择引用会话', more: '共 {count} 个会话', less: '收起' },
   en: { openSource: 'Open original chat “{title}”', referenced: 'Referenced in', choose: 'Choose a referenced session', more: '{count} chats total', less: 'Show less' },
-  ja: { openSource: '元のチャット「{title}」を開く', referenced: '参照元セッション', choose: '参照セッションを選択', more: '全 {count} 件', less: '閉じる' },
+  ja: { openSource: '元のチャット「{title}」を開く', referenced: '参照元', choose: '参照セッションを選択', more: '全 {count} 件', less: '閉じる' },
   de: { openSource: 'Ursprünglichen Chat „{title}“ öffnen', referenced: 'Zitiert in', choose: 'Referenzierte Sitzung wählen', more: 'Insgesamt {count} Chats', less: 'Weniger anzeigen' },
   es: { openSource: 'Abrir el chat original «{title}»', referenced: 'Citado en', choose: 'Elegir sesión referenciada', more: '{count} chats en total', less: 'Ver menos' },
   fr: { openSource: 'Ouvrir la discussion d’origine « {title} »', referenced: 'Cité dans', choose: 'Choisir une session référencée', more: '{count} discussions au total', less: 'Réduire' },
   pt: { openSource: 'Abrir a conversa original “{title}”', referenced: 'Citado em', choose: 'Escolher sessão referenciada', more: '{count} conversas no total', less: 'Ver menos' },
-  ru: { openSource: 'Открыть исходный чат «{title}»', referenced: 'Упоминание в чате', choose: 'Выбрать исходный сеанс', more: 'Всего чатов: {count}', less: 'Свернуть' },
+  ru: { openSource: 'Открыть исходный чат «{title}»', referenced: 'Упоминается в', choose: 'Выбрать исходный сеанс', more: 'Всего чатов: {count}', less: 'Свернуть' },
 }
 
 function endpoint() {
