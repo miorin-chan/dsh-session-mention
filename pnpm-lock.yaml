@@ -57,8 +57,8 @@ importers:
         specifier: 0.3.0-rc.4
         version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-storage@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1))
       '@miorin/dsh-session-list':
-        specifier: link:../../packages/dsh-session-list
-        version: link:../../packages/dsh-session-list
+        specifier: 0.2.2
+        version: 0.2.2(83b62120676a76c6d80e200df034127c)
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -276,6 +276,11 @@ packages:
 
   '@deepseek-ai/dsh-client-ui-session@0.3.0-rc.4':
     resolution: {integrity: sha512-AOBcd34TCz7xEV1hJ1vaArZ/do7jvrU3FH3kGdiLdoMcmCLy9shyzERq54g5jOdL9tv06TPhWMdlVlWQlHUXBg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.2.1
+
+  '@deepseek-ai/dsh-client-ui-sidebar@0.3.0-rc.4':
+    resolution: {integrity: sha512-6/u2pBivXEjAq/wspL+xJd43u4X1/y3oaJBqXcGrJMqrIW3hk19XPAkAf5mW4DPyzu/nUv6DIKUZ6TzbShxJqA==}
     peerDependencies:
       '@deepseek-ai/cordis': ~4.2.1
 
@@ -856,6 +861,12 @@ packages:
     resolution: {integrity: sha512-hloP58zRVCRSpgDxmqCWJNlizAlUgJFqG2ypq79DCvyv9tHjRYMDOcPFjzfl/A1/YxDvRCZz8wvZvmapQnKwFQ==}
     engines: {node: '>=12'}
 
+  '@miorin/dsh-session-list@0.2.2':
+    resolution: {integrity: sha512-Ze5UsCOxpM2ZZiv5Fnng3sYijh1fWwtSKFa7zRFMilkPFPQd/IjmQ7G0DZHGK5DPjtgYfj0H0H7/fgxVb6hvkw==}
+    engines: {node: '>=22.18.0'}
+    peerDependencies:
+      react: '>=19 <20'
+
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
@@ -867,6 +878,10 @@ packages:
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
+
+  clsx@2.1.1:
+    resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
+    engines: {node: '>=6'}
 
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
@@ -1257,6 +1272,10 @@ snapshots:
       '@deepseek-ai/cordis': 4.2.1(@deepseek-ai/cordis-plugin-include@1.2.1)(@deepseek-ai/cordis-plugin-loader@1.2.1)
 
   '@deepseek-ai/dsh-client-ui-session@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)':
+    dependencies:
+      '@deepseek-ai/cordis': 4.2.1(@deepseek-ai/cordis-plugin-include@1.2.1)(@deepseek-ai/cordis-plugin-loader@1.2.1)
+
+  '@deepseek-ai/dsh-client-ui-sidebar@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)':
     dependencies:
       '@deepseek-ai/cordis': 4.2.1(@deepseek-ai/cordis-plugin-include@1.2.1)(@deepseek-ai/cordis-plugin-loader@1.2.1)
 
@@ -1795,6 +1814,48 @@ snapshots:
     dependencies:
       jsbi: 4.3.2
 
+  '@miorin/dsh-session-list@0.2.2(83b62120676a76c6d80e200df034127c)':
+    dependencies:
+      '@deepseek-ai/cordis': 4.2.1(@deepseek-ai/cordis-plugin-include@1.2.1)(@deepseek-ai/cordis-plugin-loader@1.2.1)
+      '@deepseek-ai/dsh-api-session-controller': 0.3.0-rc.4(9a2f46852e9aa53b18335f094b01753c)
+      '@deepseek-ai/dsh-api-workspace-controller': 0.3.0-rc.4(eb526f8e2762c64cd9f85a7e9672506a)
+      '@deepseek-ai/dsh-client-ui-sidebar': 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
+      '@deepseek-ai/dsh-client-ui-workspace': 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
+      '@deepseek-ai/dsh-session': 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-llm@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-error@0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)))
+      '@deepseek-ai/dsh-util-text-search': 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
+      '@deepseek-ai/dsh-util-values': 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
+      '@deepseek-ai/dsh-util-workspace-path': 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
+      clsx: 2.1.1
+      react: 19.3.1
+    transitivePeerDependencies:
+      - '@deepseek-ai/cordis-plugin-include'
+      - '@deepseek-ai/cordis-plugin-loader'
+      - '@deepseek-ai/dsh-agent'
+      - '@deepseek-ai/dsh-agent-default-model'
+      - '@deepseek-ai/dsh-agent-preset-registry'
+      - '@deepseek-ai/dsh-api-gateway'
+      - '@deepseek-ai/dsh-attachment'
+      - '@deepseek-ai/dsh-client-connection'
+      - '@deepseek-ai/dsh-client-file-upload'
+      - '@deepseek-ai/dsh-commands'
+      - '@deepseek-ai/dsh-error'
+      - '@deepseek-ai/dsh-fs'
+      - '@deepseek-ai/dsh-host-directory-picker'
+      - '@deepseek-ai/dsh-llm'
+      - '@deepseek-ai/dsh-scope'
+      - '@deepseek-ai/dsh-session-persistence'
+      - '@deepseek-ai/dsh-session-projection'
+      - '@deepseek-ai/dsh-session-query'
+      - '@deepseek-ai/dsh-session-title'
+      - '@deepseek-ai/dsh-skill'
+      - '@deepseek-ai/dsh-storage-domain'
+      - '@deepseek-ai/dsh-subagent'
+      - '@deepseek-ai/dsh-typert-protocol'
+      - '@deepseek-ai/dsh-typert-registry'
+      - '@deepseek-ai/dsh-util-time'
+      - '@deepseek-ai/dsh-working-directory'
+      - '@deepseek-ai/dsh-workspace'
+
   '@standard-schema/spec@1.1.0': {}
 
   '@types/node@22.20.5':
@@ -1811,6 +1872,8 @@ snapshots:
       fast-uri: 3.1.9
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
+
+  clsx@2.1.1: {}
 
   csstype@3.2.4: {}
 
