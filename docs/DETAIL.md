@@ -1,1 +1,1 @@
-<!-- Preview image pending. Add the guide link once this repository is public. -->
+![New chat draft that references the original session](assets/screenshots/main-en-light.png)

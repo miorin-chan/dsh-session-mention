@@ -1,1 +1,1 @@
-<!-- Preview image pending. Add the guide link once this repository is public. -->
+![新对话草稿里引用了原来的会话](assets/screenshots/main-light.png)

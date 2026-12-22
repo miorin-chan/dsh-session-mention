@@ -35,7 +35,9 @@
     "docs/DETAIL.zh.md",
     "README.zh.md",
     "CHANGELOG.md",
-    "DESIGN.md"
+    "DESIGN.md",
+    "docs/assets/screenshots/main-en-light.png",
+    "docs/assets/screenshots/main-light.png"
   ],
   "engines": {
     "dsh": ">=0.3.0-rc.4 <0.3.1-0"
