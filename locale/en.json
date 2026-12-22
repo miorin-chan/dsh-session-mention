@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Reference in new chat",
-    "description": "Collect references to one or more sessions in a new chat draft.",
-    "detail": "docs/DETAIL.en.md"
+    "description": "Add references to one or more sessions to a new chat draft, using the quote icon below a reply.",
+    "detail": "docs/DETAIL.md"
   }
 }

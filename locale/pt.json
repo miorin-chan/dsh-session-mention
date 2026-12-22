@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Referência em uma nova conversa",
-    "description": "Reúna referências a uma ou mais sessões no rascunho de uma nova conversa.",
-    "detail": "docs/DETAIL.pt.md"
+    "description": "Adicione referências a uma ou mais sessões ao rascunho de uma nova conversa pelo ícone de citação abaixo de uma resposta."
   }
 }

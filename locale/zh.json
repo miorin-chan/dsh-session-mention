@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "引用到新对话",
-    "description": "把一个或多个会话的标题引用追加到新对话草稿。",
+    "description": "点击回复下方的引用图标，把一个或多个会话引用到新对话的草稿。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

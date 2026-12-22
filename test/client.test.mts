@@ -133,9 +133,9 @@ test('registers localized user and assistant actions without owning user text an
     assert.ok(messages.action && messages.hint.startsWith('{key} ') && messages.archiveHint.startsWith('{key} ') && messages.done && messages.failed && messages.archiveFailed && meta.title && meta.description)
     assert.ok(messages.referenced && messages.choose && messages.more.includes('{count}') && messages.less)
     assert.ok(messages.openSource.includes('{title}'))
-    assert.equal(meta.detail, `docs/DETAIL.${language}.md`)
-    const detail = await readFile(new URL(`../${meta.detail}`, import.meta.url), 'utf8')
-    assert.ok(detail.includes('⌘') && /Ctrl|Strg/.test(detail) && detail.includes('⌥') && detail.includes('Alt'))
+    const detail = language === 'en' ? 'docs/DETAIL.md' : language === 'zh' ? 'docs/DETAIL.zh.md' : undefined
+    assert.equal(meta.detail, detail, language)
+    if (detail !== undefined) assert.ok((await readFile(new URL(`../${detail}`, import.meta.url), 'utf8')).trim(), language)
   }
   f.unload()
   assert.equal(f.state().labels, undefined)

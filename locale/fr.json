@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Citer dans une nouvelle discussion",
-    "description": "Réunissez des références à plusieurs sessions dans le brouillon d’une nouvelle discussion.",
-    "detail": "docs/DETAIL.fr.md"
+    "description": "Ajoutez des références à une ou plusieurs sessions au brouillon d’une nouvelle discussion avec l’icône de citation sous une réponse."
   }
 }

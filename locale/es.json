@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Referencia en un chat nuevo",
-    "description": "Reúne referencias a una o varias sesiones en el borrador de un chat nuevo.",
-    "detail": "docs/DETAIL.es.md"
+    "description": "Añada referencias a una o varias sesiones al borrador de un chat nuevo con el icono de cita bajo una respuesta."
   }
 }
