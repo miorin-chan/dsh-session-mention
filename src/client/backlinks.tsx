@@ -129,7 +129,7 @@ export function Backlinks(props: Props) {
   const links = useSyncExternalStore(subscribe, () => backlinks.snapshot(sessionId))
   const matching = useMemo(() => links.filter(link => link.message === message), [links, message])
   if (!message || !matching.length) return null
-  return <LinkList {...props} key={message} links={matching} />
+  return <LinkList {...props} links={matching} />
 }
 
 function LinkList(props: Props & { links: Link[] }) {
@@ -148,7 +148,7 @@ function LinkList(props: Props & { links: Link[] }) {
     <LinkStyles />
     {targets.map(item => <button type="button" className="dsh-mention-jump" key={item.id}
       title={item.displayTitle} onClick={() => sessions.open(item.id)}>
-      <Arrow /><span className="dsh-mention-label">{t('referenced')} ·&nbsp;</span><span className="dsh-mention-link">{item.displayTitle}</span>
+      <Arrow /><span>{t('referenced')} ·&nbsp;</span><span className="dsh-mention-link">{item.displayTitle}</span>
     </button>)}
   </div>
 }

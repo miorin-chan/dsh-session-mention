@@ -35,7 +35,7 @@ const plugin = entry.factory(id => {
   return require(id)
 })
 
-function fixture(cordis) {
+function fixture(cordis, instance = plugin) {
   const source = '源/1'
   const summary = { id: source, title: '标题 ] \\ [甲]' }
   const byId = { [source]: summary, blank: { id: 'blank', blank: true, retainedBy: {} } }
@@ -76,10 +76,10 @@ function fixture(cordis) {
     } },
     slots: {
       inject(name, install) { assert.ok([slot, tail, userActions].includes(name)); return install() },
-      register(options) {
-        if (options.name === userActions) { forward = options; return () => { forward = undefined } }
-        if (options.name === tail) { footer = options; return () => { footer = undefined } }
-        row = options; return () => { row = undefined }
+      register(options, component) {
+        if (options.name === userActions) { forward = { ...options, component }; return () => { forward = undefined } }
+        if (options.name === tail) { footer = { ...options, component }; return () => { footer = undefined } }
+        row = { ...options, component }; return () => { row = undefined }
       },
     },
     sessions: {
@@ -106,7 +106,7 @@ function fixture(cordis) {
       },
     },
   }
-  plugin.apply(ctx)
+  instance.apply(ctx)
   const { mention } = row.inject()
   return {
     ctx, source, summary, target, occurrences, notices, targetNotices, archived, byId, positions, scope,
@@ -177,85 +177,42 @@ test('renders all available backlinks in host order without folding and opens ea
   ]
   t.after(() => { responseLinks = [] })
   const hookReact = {
-    ...require('react'),
-    useCallback: fn => fn,
-    useEffect: () => {},
-    useId: () => 'id',
-    useMemo: fn => fn(),
-    useRef: initial => ({ current: initial }),
-    useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
-    useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+    ...require('react'), useCallback: fn => fn, useEffect: () => {}, useMemo: fn => fn(),
+    useRef: current => ({ current }), useSyncExternalStore: (_sub, get) => get(),
   }
-  const renderPlugin = entry.factory(id => (id === 'react' ? hookReact : require(id)))
+  const f = fixture(undefined, entry.factory(id => (id === 'react' ? hookReact : require(id))))
+  t.after(() => f.unload())
   const opened = []
-  const byId = {
-    source: { id: 'source', displayTitle: '原会话' },
-    first: { id: 'first', displayTitle: '最早分支' },
-    'archived-hidden': { id: 'archived-hidden', displayTitle: '隐藏归档' },
-    second: { id: 'second', displayTitle: '中间分支' },
-    third: { id: 'third', displayTitle: '最新分支' },
-    unrelated: { id: 'unrelated', displayTitle: '其他回复分支' },
-  }
+  f.ctx.uiWorkspace.openSession = id => opened.push(id)
   const workspaces = { phase: 'ready', archivedSessionIds: ['archived-hidden'] }
-  const effects = []
-  let tailEntry
-  renderPlugin.apply({
-    effect(install) { effects.push(install()) },
-    inject() {},
-    locale: { register: () => () => {} },
-    workspaces: { list: { getSnapshot: () => workspaces } },
-    sessions: { list: { getSnapshot: () => ({ byId }), subscribe: () => () => {} } },
-    uiSession: { whenAccess: () => () => {} },
-    uiWorkspace: { openSession: id => opened.push(id) },
-    conversation: {},
-    slots: {
-      inject: (_name, install) => install(),
-      register(options, component) {
-        if (options.name === tail) tailEntry = { options, component }
-        return () => {}
-      },
-    },
+  f.ctx.workspaces.list.getSnapshot = () => workspaces
+  Object.assign(f.byId, Object.fromEntries([
+    ['first', '最早分支'], ['archived-hidden', '隐藏归档'], ['second', '中间分支'], ['third', '最新分支'], ['unrelated', '其他回复分支'],
+  ].map(([id, displayTitle]) => [id, { id, displayTitle }])))
+  const { footer } = f.state()
+  const { backlinks } = footer.inject()
+  const unsubscribe = await new Promise(resolve => {
+    const stop = backlinks.subscribe(f.source, () => { if (backlinks.snapshot(f.source).length) resolve(stop) })
   })
-  t.after(() => effects.reverse().forEach(dispose => dispose()))
-  const { backlinks } = tailEntry.options.inject()
-  const loaded = new Promise(resolve => {
-    const unsubscribe = backlinks.subscribe('source', () => {
-      if (backlinks.snapshot('source').length) resolve(unsubscribe)
-    })
-  })
-  const unsubscribe = await loaded
   t.after(unsubscribe)
 
-  const expandTree = node => {
-    if (!node || typeof node !== 'object') return node
-    if (Array.isArray(node)) return node.map(expandTree)
-    if (typeof node.type === 'function') return expandTree(node.type(node.props))
-    return { ...node, props: { ...node.props, children: expandTree(node.props?.children) } }
-  }
-  const collect = (node, pred, out = []) => {
-    if (!node || typeof node !== 'object') return out
-    if (Array.isArray(node)) { node.forEach(item => collect(item, pred, out)); return out }
-    if (pred(node)) out.push(node)
-    collect(node.props?.children, pred, out)
-    return out
-  }
-  const renderTail = messageId => expandTree(tailEntry.component({
-    sessionId: 'source',
+  const buttonsOf = node => !node || typeof node !== 'object' ? []
+    : Array.isArray(node) ? node.flatMap(buttonsOf)
+    : typeof node.type === 'function' ? buttonsOf(node.type(node.props))
+    : [...node.type === 'button' ? [node] : [], ...buttonsOf(node.props?.children)]
+  const renderTail = messageId => footer.component({
+    sessionId: f.source, backlinks, t: key => key,
     turn: { data: new Map([['turn-tail', { closing: { finalNode: { messageId } } }]]) },
-    useSessions: selector => selector({ byId }),
-    useWorkspaces: selector => selector(workspaces),
-    t: key => (key === 'referenced' ? '被引用于' : key),
-    backlinks,
-  }))
+    useSessions: select => select({ byId: f.byId }),
+    useWorkspaces: select => select(workspaces),
+  })
 
-  const tree = renderTail('reply-1')
-  const buttons = collect(tree, node => node.type === 'button')
+  const buttons = buttonsOf(renderTail('reply-1'))
   assert.deepEqual(buttons.map(button => button.props.title), ['最早分支', '中间分支', '最新分支'])
   assert.equal(buttons.every(button => button.props.className === 'dsh-mention-jump'), true)
   assert.equal(buttons.some(button => 'aria-expanded' in button.props), false)
-  for (const button of buttons) button.props.onClick()
+  buttons.forEach(button => button.props.onClick())
   assert.deepEqual(opened, ['first', 'second', 'third'])
-
   assert.equal(renderTail('missing'), null)
 })
 

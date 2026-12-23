@@ -34,7 +34,6 @@ const linkStyles = `
   font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; max-width: 100%; white-space: nowrap;
 }
 .dsh-mention-jump .dsh-mention-arrow { margin-inline-end: 4px; }
-.dsh-mention-label { flex: none; }
 .dsh-mention-link { overflow: hidden; text-overflow: ellipsis; }
 .dsh-mention-jump:hover { color: var(--dsw-alias-label-primary); text-decoration: underline; }
 .dsh-mention-jump:focus-visible, .dsh-mention-return:focus-visible {
