@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/remote'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useEffect, useState } from 'react'
@@ -31,11 +31,22 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 type Props = PropsRuntime<typeof slot> & PropsLocale<typeof NS> & { mention: ReturnType<typeof createMentionAction> }
 
+function isLatestReply(chat: ChatSnapshot, messageId: Props['messageId']) {
+  const { turnOrder, turns } = chat.timeline
+  for (let i = turnOrder.length - 1; i >= 0; i--) {
+    const turn = turnOrder[i]
+    const id = turn === undefined ? undefined : turns.get(turn)?.data.get('turn-tail')?.closing?.finalNode.messageId
+    if (id !== undefined) return id === messageId
+  }
+  return false
+}
+
 function MentionAction(props: Props) {
-  const { sessionId, useWorkspaces } = props
+  const { sessionId, messageId, useChat, useWorkspaces } = props
+  const latest = useChat(chat => isLatestReply(chat, messageId))
   const workspace = useWorkspaces(s => s.items.find(item => item.sessionIds.includes(sessionId))?.workspaceId)
   const archived = useWorkspaces(s => s.archivedSessionIds.includes(sessionId))
-  return workspace ? <MentionButton {...props} workspace={workspace} archived={archived} /> : null
+  return latest && workspace ? <MentionButton {...props} workspace={workspace} archived={archived} /> : null
 }
 
 function MentionButton({ sessionId, messageId, useWorkspaceAccess, useAccess, t, mention, workspace, archived }: Props & {
