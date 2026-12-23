@@ -6,7 +6,7 @@ export function Arrow({ reverse = false }: { reverse?: boolean }) {
 }
 
 export function LinkStyles() {
-  return <style href="dsh-mention-action-links" precedence="default">{linkStyles}</style>
+  return <style href="dsh-mention-backlink-list" precedence="default">{linkStyles}</style>
 }
 
 const linkStyles = `
@@ -28,18 +28,16 @@ const linkStyles = `
 .dsh-mention-backlinks {
   display: flex; flex-direction: column; align-items: flex-start; min-width: 0; margin-bottom: -10px; gap: 6px;
 }
-.dsh-mention-backlinks > div { display: flex; align-items: center; max-width: 100%; white-space: nowrap; }
 .dsh-mention-arrow { flex: none; width: 1.2em; height: 1.2em; }
-.dsh-mention-jump, .dsh-mention-backlinks button[aria-expanded] {
+.dsh-mention-jump {
   display: flex; align-items: center; color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0;
   font: inherit; border-radius: var(--dsw-radius-sm); min-width: 0; max-width: 100%; white-space: nowrap;
 }
 .dsh-mention-jump .dsh-mention-arrow { margin-inline-end: 4px; }
+.dsh-mention-label { flex: none; }
 .dsh-mention-link { overflow: hidden; text-overflow: ellipsis; }
-.dsh-mention-backlinks button[aria-expanded] { margin-inline-start: 6px; flex: none; max-width: 45%; }
-.dsh-mention-backlinks button[aria-expanded=true] svg { transform: rotate(180deg); }
-.dsh-mention-backlinks button:hover, .dsh-mention-jump:hover { color: var(--dsw-alias-label-primary); text-decoration: underline; }
-.dsh-mention-backlinks button:focus-visible, .dsh-mention-jump:focus-visible, .dsh-mention-return:focus-visible {
+.dsh-mention-jump:hover { color: var(--dsw-alias-label-primary); text-decoration: underline; }
+.dsh-mention-jump:focus-visible, .dsh-mention-return:focus-visible {
   outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 .dsh-mention-picker {

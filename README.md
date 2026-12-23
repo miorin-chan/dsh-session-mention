@@ -20,7 +20,7 @@ You can keep editing. DSH reads a limited snapshot only when you send the messag
 Click ↙ in the sent message’s toolbar to return to the original chat or choose from several sources.
 After you send the reference, the new chat’s title appears under the original reply.
 Only you can see this link. Click ↗ or the title to open the chat.
-If several chats are linked, expand the list to see them all.
+When several chats reference the same reply, all of them are listed in creation order.
 
 Enable **View archived chats** to open archived chats read-only with ↙ and ↗.
 They stay archived. These links disappear if the viewer is off or you lose permission

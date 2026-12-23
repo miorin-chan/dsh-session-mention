@@ -17,6 +17,7 @@ const viewer = 'miorinArchivedSessionViewer'
 const read = 'session/events'
 const follow = 'session/follow'
 const requests = []
+let responseLinks = []
 const require = createRequire(import.meta.url)
 let entry
 vm.runInNewContext(await readFile(new URL('../client.js', import.meta.url), 'utf8'), {
@@ -25,7 +26,7 @@ vm.runInNewContext(await readFile(new URL('../client.js', import.meta.url), 'utf
   async fetch(url, options) {
     assert.equal(url.pathname, '/api/session-mention')
     if (options.body) requests.push(JSON.parse(options.body))
-    return new Response('[]')
+    return new Response(JSON.stringify(responseLinks))
   },
 })
 assert.equal(entry.id, `@miorin/${ns}`)
@@ -131,7 +132,9 @@ test('registers localized user and assistant actions without owning user text an
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(messages.action && messages.hint.startsWith('{key} ') && messages.archiveHint.startsWith('{key} ') && messages.done && messages.failed && messages.archiveFailed && meta.title && meta.description)
-    assert.ok(messages.referenced && messages.choose && messages.more.includes('{count}') && messages.less)
+    assert.ok(messages.referenced && messages.choose)
+    assert.equal('more' in messages, false)
+    assert.equal('less' in messages, false)
     assert.ok(messages.openSource.includes('{title}'))
     const detail = language === 'en' ? 'docs/DETAIL.md' : language === 'zh' ? 'docs/DETAIL.zh.md' : undefined
     assert.equal(meta.detail, detail, language)
@@ -162,6 +165,98 @@ test('returning from a mention only reveals the matching backlink once', async (
   reveal(f.source, [{ target: 'blank' }], anchor)
   assert.equal(calls, 1)
   f.unload()
+})
+
+test('renders all available backlinks in host order without folding and opens each clicked session', async t => {
+  responseLinks = [
+    { message: 'reply-1', target: 'first' },
+    { message: 'reply-1', target: 'archived-hidden' },
+    { message: 'reply-1', target: 'second' },
+    { message: 'reply-1', target: 'third' },
+    { message: 'other-reply', target: 'unrelated' },
+  ]
+  t.after(() => { responseLinks = [] })
+  const hookReact = {
+    ...require('react'),
+    useCallback: fn => fn,
+    useEffect: () => {},
+    useId: () => 'id',
+    useMemo: fn => fn(),
+    useRef: initial => ({ current: initial }),
+    useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
+    useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+  }
+  const renderPlugin = entry.factory(id => (id === 'react' ? hookReact : require(id)))
+  const opened = []
+  const byId = {
+    source: { id: 'source', displayTitle: '原会话' },
+    first: { id: 'first', displayTitle: '最早分支' },
+    'archived-hidden': { id: 'archived-hidden', displayTitle: '隐藏归档' },
+    second: { id: 'second', displayTitle: '中间分支' },
+    third: { id: 'third', displayTitle: '最新分支' },
+    unrelated: { id: 'unrelated', displayTitle: '其他回复分支' },
+  }
+  const workspaces = { phase: 'ready', archivedSessionIds: ['archived-hidden'] }
+  const effects = []
+  let tailEntry
+  renderPlugin.apply({
+    effect(install) { effects.push(install()) },
+    inject() {},
+    locale: { register: () => () => {} },
+    workspaces: { list: { getSnapshot: () => workspaces } },
+    sessions: { list: { getSnapshot: () => ({ byId }), subscribe: () => () => {} } },
+    uiSession: { whenAccess: () => () => {} },
+    uiWorkspace: { openSession: id => opened.push(id) },
+    conversation: {},
+    slots: {
+      inject: (_name, install) => install(),
+      register(options, component) {
+        if (options.name === tail) tailEntry = { options, component }
+        return () => {}
+      },
+    },
+  })
+  t.after(() => effects.reverse().forEach(dispose => dispose()))
+  const { backlinks } = tailEntry.options.inject()
+  const loaded = new Promise(resolve => {
+    const unsubscribe = backlinks.subscribe('source', () => {
+      if (backlinks.snapshot('source').length) resolve(unsubscribe)
+    })
+  })
+  const unsubscribe = await loaded
+  t.after(unsubscribe)
+
+  const expandTree = node => {
+    if (!node || typeof node !== 'object') return node
+    if (Array.isArray(node)) return node.map(expandTree)
+    if (typeof node.type === 'function') return expandTree(node.type(node.props))
+    return { ...node, props: { ...node.props, children: expandTree(node.props?.children) } }
+  }
+  const collect = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (Array.isArray(node)) { node.forEach(item => collect(item, pred, out)); return out }
+    if (pred(node)) out.push(node)
+    collect(node.props?.children, pred, out)
+    return out
+  }
+  const renderTail = messageId => expandTree(tailEntry.component({
+    sessionId: 'source',
+    turn: { data: new Map([['turn-tail', { closing: { finalNode: { messageId } } }]]) },
+    useSessions: selector => selector({ byId }),
+    useWorkspaces: selector => selector(workspaces),
+    t: key => (key === 'referenced' ? '被引用于' : key),
+    backlinks,
+  }))
+
+  const tree = renderTail('reply-1')
+  const buttons = collect(tree, node => node.type === 'button')
+  assert.deepEqual(buttons.map(button => button.props.title), ['最早分支', '中间分支', '最新分支'])
+  assert.equal(buttons.every(button => button.props.className === 'dsh-mention-jump'), true)
+  assert.equal(buttons.some(button => 'aria-expanded' in button.props), false)
+  for (const button of buttons) button.props.onClick()
+  assert.deepEqual(opened, ['first', 'second', 'third'])
+
+  assert.equal(renderTail('missing'), null)
 })
 
 function navigation(t) {

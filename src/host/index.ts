@@ -136,7 +136,10 @@ export async function apply(ctx: Context) {
         const item = row.anchors.find(item => item.source === source)
         if (item) links.push({ target, message: item.message, time: row.sent })
       }
-      return Response.json(links.sort((a, b) => b.time - a.time), { headers })
+      return Response.json(
+        links.sort((a, b) => a.time - b.time || (a.target < b.target ? -1 : a.target > b.target ? 1 : 0)),
+        { headers },
+      )
     },
   }))
 }

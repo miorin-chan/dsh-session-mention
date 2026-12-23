@@ -82,16 +82,23 @@ test('submitting without the chip retires its anchor even if a later message cit
   await f.unload()
 })
 
-test('reinsertions update the reply only before sending, multiple targets are newest first', async () => {
+test('reinsertions update the reply only before sending, multiple targets follow creation order', async () => {
   const f = await fixture()
   await f.post()
   await f.post({ ...anchor, message: 'reply-2' })
   f.emit(reference(['old']))
   await f.post({ ...anchor, message: 'reply-3' })
+  await f.post({ ...anchor, target: 'third' })
+  f.emit(reference(['old'], 25), 'third')
   await f.post({ ...anchor, target: 'second' })
   f.emit(reference(['old'], 25), 'second')
+  await f.post({ ...anchor, target: 'earliest' })
+  f.emit(reference(['old'], 5), 'earliest')
   assert.deepEqual(await f.links(), [
-    { target: 'second', message: 'reply-1', time: 25 }, { target: 'new', message: 'reply-2', time: 10 },
+    { target: 'earliest', message: 'reply-1', time: 5 },
+    { target: 'new', message: 'reply-2', time: 10 },
+    { target: 'second', message: 'reply-1', time: 25 },
+    { target: 'third', message: 'reply-1', time: 25 },
   ])
   await f.unload()
 })
@@ -105,7 +112,7 @@ test('reopening recovers missed sends, skips confirmed histories and prunes dele
   await f.post({ ...anchor, target: 'still-here', source: 'deleted' })
   await f.unload()
   const g = await fixture(f.rows, new Map([['old', []], ['sent', []], ['new', [reference(['old']), end]], ['still-here', []]]))
-  assert.deepEqual((await g.links()).map(link => link.target), ['new', 'sent'])
+  assert.deepEqual((await g.links()).map(link => link.target), ['sent', 'new'])
   assert.deepEqual(g.released, ['new'])
   assert.equal(g.rows.size, 2)
   await g.unload()
