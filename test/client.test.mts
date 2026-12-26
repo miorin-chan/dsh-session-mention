@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { test } from 'node:test'
-import vm from 'node:vm'
+import { after, test } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference/grammar'
+import {
+  assertEightLocaleParity,
+  createObservableSource,
+  createTestContext,
+  createTestLocaleRuntime,
+  createTestSlotRegistry,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 import { linkDestination } from '../src/client/archives.ts'
 import { mentionMode } from '../src/client/mention.ts'
 import { sourceOptions } from '../src/client/sources.ts'
@@ -19,29 +26,46 @@ const follow = 'session/follow'
 const requests = []
 let responseLinks = []
 const require = createRequire(import.meta.url)
-let entry
-vm.runInNewContext(await readFile(new URL('../client.js', import.meta.url), 'utf8'), {
-  window: { __ModuleLoader__: { load(value) { entry = value } }, addEventListener() {} },
-  document: { baseURI: 'http://localhost/' }, URL, AbortController, AbortSignal, TextEncoder, btoa,
-  async fetch(url, options) {
+const savedGlobals = new Map(
+  ['window', 'document', 'fetch'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+)
+Object.defineProperty(globalThis, 'window', {
+  value: { addEventListener() {} },
+  configurable: true,
+  writable: true,
+})
+Object.defineProperty(globalThis, 'document', {
+  value: { baseURI: 'http://localhost/' },
+  configurable: true,
+  writable: true,
+})
+Object.defineProperty(globalThis, 'fetch', {
+  value: async (url, options) => {
     assert.equal(url.pathname, '/api/session-mention')
     if (options.body) requests.push(JSON.parse(options.body))
     return new Response(JSON.stringify(responseLinks))
   },
+  configurable: true,
+  writable: true,
 })
-assert.equal(entry.id, `@miorin/${ns}`)
-const plugin = entry.factory(id => {
-  assert.ok(['react', 'react/jsx-runtime'].includes(id))
-  return require(id)
+after(() => {
+  for (const [key, descriptor] of savedGlobals) {
+    if (descriptor !== undefined) Object.defineProperty(globalThis, key, descriptor)
+    else Reflect.deleteProperty(globalThis, key)
+  }
 })
+const bundle = loadClientBundle(new URL('../client.js', import.meta.url), {
+  expectedId: `@miorin/${ns}`,
+})
+assert.ok(bundle.requiredModules.every(id => ['react', 'react/jsx-runtime'].includes(id)))
+const plugin = bundle.plugin
 
-function fixture(cordis, instance = plugin) {
+function fixture(instance = plugin) {
   const source = '源/1'
   const summary = { id: source, title: '标题 ] \\ [甲]' }
   const byId = { [source]: summary, blank: { id: 'blank', blank: true, retainedBy: {} } }
   const occurrences = []
   const notices = []
-  const effects = []
   const positions = []
   const scope = { bail(event, edit) {
     assert.equal(event, 'slash/input-insert-text')
@@ -58,77 +82,73 @@ function fixture(cordis, instance = plugin) {
   const targetNotices = []
   const archived = []
   const original = { notify: (...args) => notices.push(args) }
-  let labels, row, footer, forward, selected = source, held = 0
-  const listeners = new Set()
-  const publish = () => listeners.forEach(fn => fn())
-  const ctx = {
-    effect(install) { effects.push(install()) },
-    inject(deps, install) {
-      assert.deepEqual([...deps], [viewer])
-      return cordis?.inject(deps, install)
-    },
-    get: key => cordis?.get(key),
-    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', archivedSessionIds: [] }) } },
-    locale: { register(id, value) {
-      assert.equal(id, ns)
-      labels = value
-      return () => { labels = undefined }
-    } },
-    slots: {
-      inject(name, install) { assert.ok([slot, tail, userActions].includes(name)); return install() },
-      register(options, component) {
-        if (options.name === userActions) { forward = { ...options, component }; return () => { forward = undefined } }
-        if (options.name === tail) { footer = { ...options, component }; return () => { footer = undefined } }
-        row = { ...options, component }; return () => { row = undefined }
+  let selected = source, held = 0
+  const sessionsList = createObservableSource({ byId })
+  const publish = () => sessionsList.publish({ byId })
+  const ctx = createTestContext({
+    services: {
+      workspaces: { list: { getSnapshot: () => ({ phase: 'ready', archivedSessionIds: [] }) } },
+      sessions: {
+        list: sessionsList,
+        binding: id => ({ ctx: id === source ? id : scope }),
+        retain(id, options) {
+          assert.equal(id, 'blank')
+          assert.equal(options.connection, false)
+          held++
+          return { release() { held-- } }
+        },
+      },
+      conversation: { input: { for: id => id === source ? original : target } },
+      uiWorkspace: {
+        openSession(id) { selected = id },
+        async archiveSession(id) { archived.push({ id, selected }) },
+        async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' },
+        async openWorkspace(id, prepare) {
+          assert.equal(id, 'project')
+          prepare('blank')
+          selected = 'blank'
+          byId.blank.retainedBy.mainView = 1
+          publish()
+        },
       },
     },
-    sessions: {
-      list: { getSnapshot: () => ({ byId }), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) } },
-      binding: id => ({ ctx: id === source ? id : scope }),
-      retain(id, options) {
-        assert.equal(id, 'blank')
-        assert.equal(options.connection, false)
-        held++
-        return { release() { held-- } }
-      },
-    },
-    conversation: { input: { for: id => id === source ? original : target } },
-    uiWorkspace: {
-      openSession(id) { selected = id },
-      async archiveSession(id) { archived.push({ id, selected }) },
-      async connectWorkspace(id) { assert.equal(id, 'project'); return 'blank' },
-      async openWorkspace(id, prepare) {
-        assert.equal(id, 'project')
-        prepare('blank')
-        selected = 'blank'
-        byId.blank.retainedBy.mainView = 1
-        publish()
-      },
-    },
+  })
+  const baseInject = ctx.inject
+  ctx.inject = (deps, install) => {
+    assert.deepEqual([...deps], [viewer])
+    return baseInject(deps, install)
   }
   instance.apply(ctx)
-  const { mention } = row.inject()
+  const { mention } = ctx.slots.require(slot).options.inject()
   return {
     ctx, source, summary, target, occurrences, notices, targetNotices, archived, byId, positions, scope,
     run: (mode = 'open', id = source, message = 'reply') => mention(id, 'project', mode, 'failed', message, 'archiveFailed'),
-    unload: () => effects.reverse().forEach(dispose => dispose()),
-    state: () => ({ labels, row, footer, forward, selected, held, subscriptions: listeners.size }),
+    unload: () => ctx.disposeSync(),
+    state: () => ({
+      labels: ctx.locale.getNamespace(ns),
+      row: ctx.slots.get(slot),
+      footer: ctx.slots.get(tail),
+      forward: ctx.slots.get(userActions),
+      selected,
+      held,
+      subscriptions: sessionsList.listenerCount,
+    }),
   }
 }
 
 test('registers localized user and assistant actions without owning user text and releases both on unload', async () => {
   const f = fixture()
   const { row, labels } = f.state()
-  assert.equal(row.id, ns)
-  assert.equal(row.name, slot)
-  assert.equal(row.locale, ns)
-  assert.ok(row.order > 20)
-  assert.equal(f.state().footer.name, tail)
-  assert.equal(f.state().footer.locale, ns)
-  assert.equal(f.state().forward.name, userActions)
-  assert.equal(f.state().forward.id, ns)
-  assert.equal(f.state().forward.locale, ns)
-  assert.equal(Object.keys(labels).length, 8)
+  assert.equal(row.options.id, ns)
+  assert.equal(row.options.name, slot)
+  assert.equal(row.options.locale, ns)
+  assert.ok(row.options.order > 20)
+  assert.equal(f.state().footer.options.name, tail)
+  assert.equal(f.state().footer.options.locale, ns)
+  assert.equal(f.state().forward.options.name, userActions)
+  assert.equal(f.state().forward.options.id, ns)
+  assert.equal(f.state().forward.options.locale, ns)
+  assertEightLocaleParity(labels)
   for (const [language, messages] of Object.entries(labels)) {
     const { meta } = JSON.parse(await readFile(new URL(`../locale/${language}.json`, import.meta.url), 'utf8'))
     assert.ok(messages.action && messages.hint.startsWith('{key} ') && messages.archiveHint.startsWith('{key} ') && messages.done && messages.failed && messages.archiveFailed && meta.title && meta.description)
@@ -146,16 +166,17 @@ test('registers localized user and assistant actions without owning user text an
   assert.equal(f.state().footer, undefined)
   assert.equal(f.state().forward, undefined)
   assert.equal(f.state().subscriptions, 0)
+  f.ctx.assertClean()
 })
 
 test('returning from a mention only reveals the matching backlink once', async () => {
   const f = fixture()
   await f.run()
   const { forward, footer } = f.state()
-  const { backlinks } = forward.inject()
+  const { backlinks } = forward.options.inject()
   backlinks.open(f.source, backlinks.observeArchives([]), 'blank')
   assert.equal(f.state().selected, f.source)
-  const { reveal } = footer.inject().backlinks
+  const { reveal } = footer.options.inject().backlinks
   let calls = 0
   const anchor = { scrollIntoView(options) { assert.equal(options.block, 'center'); calls++ } }
   reveal('other', [{ target: 'blank' }], anchor)
@@ -180,7 +201,11 @@ test('renders all available backlinks in host order without folding and opens ea
     ...require('react'), useCallback: fn => fn, useEffect: () => {}, useMemo: fn => fn(),
     useRef: current => ({ current }), useSyncExternalStore: (_sub, get) => get(),
   }
-  const f = fixture(undefined, entry.factory(id => (id === 'react' ? hookReact : require(id))))
+  const hookBundle = loadClientBundle(new URL('../client.js', import.meta.url), {
+    expectedId: `@miorin/${ns}`,
+    react: hookReact,
+  })
+  const f = fixture(hookBundle.plugin)
   t.after(() => f.unload())
   const opened = []
   f.ctx.uiWorkspace.openSession = id => opened.push(id)
@@ -190,7 +215,7 @@ test('renders all available backlinks in host order without folding and opens ea
     ['first', '最早分支'], ['archived-hidden', '隐藏归档'], ['second', '中间分支'], ['third', '最新分支'], ['unrelated', '其他回复分支'],
   ].map(([id, displayTitle]) => [id, { id, displayTitle }])))
   const { footer } = f.state()
-  const { backlinks } = footer.inject()
+  const { backlinks } = footer.options.inject()
   const unsubscribe = await new Promise(resolve => {
     const stop = backlinks.subscribe(f.source, () => { if (backlinks.snapshot(f.source).length) resolve(stop) })
   })
@@ -217,11 +242,10 @@ test('renders all available backlinks in host order without folding and opens ea
 })
 
 function navigation(t) {
-  const cordis = new Context()
-  const f = fixture(cordis)
+  const f = fixture()
   const { forward, footer } = f.state()
-  const { backlinks } = forward.inject()
-  assert.equal(backlinks, footer.inject().backlinks)
+  const { backlinks } = forward.options.inject()
+  assert.equal(backlinks, footer.options.inject().backlinks)
   assert.ok(!plugin.inject.includes(viewer))
   const workspace = { phase: 'ready', archivedSessionIds: ['old', 'later', 'private'] }
   f.ctx.workspaces.list.getSnapshot = () => workspace
@@ -232,7 +256,7 @@ function navigation(t) {
   f.ctx.uiWorkspace.openSession = id => opened.push(id)
   const grants = new Map([read, follow].map(endpoint => [endpoint, new Set(['old', 'later'])]))
   const access = new Set()
-  f.ctx.uiSession = { whenAccess(id, endpoint, allow) {
+  f.ctx.setService('uiSession', { whenAccess(id, endpoint, allow) {
     assert.ok(grants.has(endpoint))
     let revoke
     const watch = { id, endpoint, update() {
@@ -242,11 +266,11 @@ function navigation(t) {
     access.add(watch)
     watch.update()
     return () => { if (access.delete(watch)) revoke?.() }
-  } }
+  } })
   const archives = backlinks.observeArchives(workspace.archivedSessionIds)
   const snapshots = []
   const stop = archives.subscribe(() => snapshots.push([...archives.getSnapshot()]))
-  t.after(async () => { stop(); f.unload(); await cordis.fiber.dispose() })
+  t.after(async () => { stop(); f.unload(); await f.ctx.dispose() })
   return {
     ...f, workspace, access, archives, snapshots, opened, backlinks, stop,
     setAccess(id, endpoint, enabled) {
@@ -255,11 +279,11 @@ function navigation(t) {
       for (const watch of access) if (watch.id === id && watch.endpoint === endpoint) watch.update()
     },
     async provide(service) {
-      const provider = await cordis.plugin(child => { child.provide(viewer, service) })
-      return () => provider.dispose()
+      f.ctx.setService(viewer, service)
+      return () => f.ctx.removeService(viewer)
     },
-    source: id => forward.inject().backlinks.open(id, archives, 'next'),
-    target: id => footer.inject().backlinks.open(id, archives),
+    source: id => forward.options.inject().backlinks.open(id, archives, 'next'),
+    target: id => footer.options.inject().backlinks.open(id, archives),
     options() {
       return sourceOptions(['old', 'private', 'missing', 'current'], id =>
         linkDestination(id, f.byId, workspace.archivedSessionIds, archives.getSnapshot(), 'next')?.session.displayTitle)
@@ -302,21 +326,13 @@ test('Cordis viewer toggles update mounted links in both directions and preserve
 test('the mention plugin mounts after the viewer and releases active grants on unload', async t => {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  const slots = new Map()
+  const slots = createTestSlotRegistry()
   const opened = []
   let grants = 0
   ctx.provide(viewer, { open(id) { opened.push(id); return true } })
-  ctx.provide('locale', { register: () => () => {} })
-  ctx.provide('slots', {
-    inject: (_name, install) => install(),
-    register(options) {
-      slots.set(options.name, options.inject())
-      return () => { slots.delete(options.name) }
-    },
-  })
-  ctx.provide('sessions', { list: {
-    subscribe: () => () => {}, getSnapshot: () => ({ byId: { old: { id: 'old' } } }),
-  } })
+  ctx.provide('locale', createTestLocaleRuntime())
+  ctx.provide('slots', slots)
+  ctx.provide('sessions', { list: createObservableSource({ byId: { old: { id: 'old' } } }) })
   ctx.provide('workspaces', { list: { getSnapshot: () => ({ phase: 'ready', archivedSessionIds: ['old'] }) } })
   ctx.provide('uiSession', { whenAccess(_id, _action, allow) {
     const revoke = allow()
@@ -326,7 +342,7 @@ test('the mention plugin mounts after the viewer and releases active grants on u
   ctx.provide('uiWorkspace', { openSession: () => assert.fail('ordinary navigation') })
   ctx.provide('conversation', {})
   const consumer = await ctx.plugin(plugin)
-  const { backlinks } = slots.get(userActions)
+  const { backlinks } = slots.require(userActions).options.inject()
   const archives = backlinks.observeArchives(['old'])
   const stop = archives.subscribe(() => {})
   assert.equal(grants, 2)
