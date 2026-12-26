@@ -4,6 +4,7 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import { Arrow, LinkStyles } from './arrow'
 import { createArchiveViewer, linkDestination } from './archives'
 import { ARCHIVE_SAFE } from '@miorin/dsh-session-list/archive'
+import { fetchBridge } from '@miorin/dsh-http-bridge/client'
 
 export const tail = 'conversation.chat.turnTail'
 type Tail = PropsRuntime<typeof tail> & PropsLocale<'dsh-session-mention'>
@@ -43,7 +44,9 @@ export function createBacklinks(ctx: Context, signal: AbortSignal) {
     try {
       const url = endpoint()
       url.searchParams.set('source', source)
-      const response = await fetch(url, { signal: AbortSignal.any([signal, request.signal, AbortSignal.timeout(10000)]) })
+      const response = await fetchBridge(url, {
+        signal: AbortSignal.any([signal, request.signal, AbortSignal.timeout(10000)]),
+      })
       if (!response.ok) return
       const links: unknown = await response.json()
       if (!Array.isArray(links) || !links.every(isLink) || request.signal.aborted || signal.aborted) return
@@ -70,9 +73,11 @@ export function createBacklinks(ctx: Context, signal: AbortSignal) {
   }
   async function remember(source: SessionId, target: SessionId, message: string) {
     try {
-      const response = await fetch(endpoint(), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source, target, message }), keepalive: true, signal: AbortSignal.timeout(10000),
+      const response = await fetchBridge(endpoint(), {
+        method: 'POST',
+        json: { source, target, message },
+        keepalive: true,
+        signal: AbortSignal.timeout(10000),
       })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
     } catch (error) {

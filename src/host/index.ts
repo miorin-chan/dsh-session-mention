@@ -4,6 +4,7 @@ import type { SessionEvent, SessionId, SessionLogOffset } from '@deepseek-ai/dsh
 import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-session-reference/types'
 import type {} from '@deepseek-ai/dsh-storage-domain'
+import { jsonResponse, registerFetchRoute } from '@miorin/dsh-http-bridge/host'
 import { array, number, object, string } from 'zod'
 
 export const inject = ['connection', 'storageDomain', 'sessionQuery']
@@ -12,7 +13,6 @@ const id = string().min(1).max(1024).refine(value => !!value.trim() && !value.in
 const anchor = object({ source: id, message: id })
 const input = anchor.extend({ target: id })
 const record = object({ anchors: array(anchor), sent: number().nullable() })
-const headers = { 'Cache-Control': 'no-store' }
 
 // DSH commits the resolved references immediately after their human message.
 // Only the first submission can consume an anchor from a new-chat draft.
@@ -101,9 +101,12 @@ export async function apply(ctx: Context) {
   })
 
   // Exact Connection fetch routes are restricted to the profile owner.
-  ctx.effect(() => ctx.connection.fetch.register({
-    path: '/api/session-mention', methods: ['GET', 'POST'], requestBody: 'buffered',
-    async fetch(request) {
+  registerFetchRoute(ctx, {
+    path: '/api/session-mention',
+    methods: ['GET', 'POST'],
+    requestBody: 'buffered',
+    description: 'dsh-session-mention: backlinks route',
+    async handle(request, { url }) {
       if (request.method === 'POST') {
         if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return new Response(null, { status: 415 })
         const parsed = input.safeParse(await request.json().catch(() => null))
@@ -127,7 +130,7 @@ export async function apply(ctx: Context) {
         }
         return new Response(null, { status: 204 })
       }
-      const source = new URL(request.url).searchParams.get('source')
+      const source = url.searchParams.get('source')
       if (!source) return new Response(null, { status: 400 })
       await writes
       const links = []
@@ -136,7 +139,7 @@ export async function apply(ctx: Context) {
         const item = row.anchors.find(item => item.source === source)
         if (item) links.push({ target, message: item.message, time: row.sent })
       }
-      return Response.json(links.sort((a, b) => a.time - b.time || a.target.localeCompare(b.target)), { headers })
+      return jsonResponse(links.sort((a, b) => a.time - b.time || a.target.localeCompare(b.target)))
     },
-  }))
+  })
 }

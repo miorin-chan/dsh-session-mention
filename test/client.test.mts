@@ -41,7 +41,7 @@ Object.defineProperty(globalThis, 'document', {
 })
 Object.defineProperty(globalThis, 'fetch', {
   value: async (url, options) => {
-    assert.equal(url.pathname, '/api/session-mention')
+    assert.equal(new URL(url).pathname, '/api/session-mention')
     if (options.body) requests.push(JSON.parse(options.body))
     return new Response(JSON.stringify(responseLinks))
   },
