@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-session-mention",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Collect session references in a new chat draft from the reply toolbar.",
   "type": "module",
@@ -85,7 +85,7 @@
     "@deepseek-ai/dsh-session-query": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-session-reference": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-storage-domain": "0.4.0-alpha.1",
-    "@miorin/dsh-session-list": "link:../../packages/dsh-session-list",
+    "@miorin/dsh-session-list": "0.2.3",
     "@types/node": "22.20.5",
     "@types/react": "19.3.3",
     "esbuild": "0.28.2",
