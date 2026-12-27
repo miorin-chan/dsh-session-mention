@@ -3,16 +3,62 @@ import type {} from '@deepseek-ai/dsh-client-connection'
 import type { SessionEvent, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-session-reference/types'
-import type {} from '@deepseek-ai/dsh-storage-domain'
+import type { DomainTableSpec } from '@deepseek-ai/dsh-storage-domain'
 import { jsonResponse, registerFetchRoute } from '@miorin/dsh-http-bridge/host'
-import { array, number, object, string } from 'zod'
+import { defineZodLikeSchema } from '@miorin/dsh-plugin-knobs-ui/host'
 
 export const inject = ['connection', 'storageDomain', 'sessionQuery']
 
-const id = string().min(1).max(1024).refine(value => !!value.trim() && !value.includes('\0'))
-const anchor = object({ source: id, message: id })
-const input = anchor.extend({ target: id })
-const record = object({ anchors: array(anchor), sent: number().nullable() })
+interface MentionAnchor {
+  readonly source: string
+  readonly message: string
+}
+
+interface MentionInput extends MentionAnchor {
+  readonly target: string
+}
+
+interface MentionRecord {
+  readonly anchors: MentionAnchor[]
+  readonly sent: number | null
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isValidId(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 1024 && !!value.trim() && !value.includes('\0')
+}
+
+function parseAnchor(value: unknown): MentionAnchor {
+  if (!isPlainObject(value) || !isValidId(value.source) || !isValidId(value.message)) {
+    throw new TypeError('Invalid mention anchor')
+  }
+  return { source: value.source, message: value.message }
+}
+
+function parseInput(value: unknown): MentionInput {
+  const { source, message } = parseAnchor(value)
+  if (!isPlainObject(value) || !isValidId(value.target)) {
+    throw new TypeError('Invalid mention input')
+  }
+  return { source, message, target: value.target }
+}
+
+function parseRecord(value: unknown): MentionRecord {
+  if (!isPlainObject(value) || !Array.isArray(value.anchors)) {
+    throw new TypeError('Invalid mention record')
+  }
+  const anchors = value.anchors.map(parseAnchor)
+  if (value.sent !== null && (typeof value.sent !== 'number' || !Number.isFinite(value.sent))) {
+    throw new TypeError('Invalid mention record')
+  }
+  return { anchors, sent: value.sent }
+}
+
+const input = defineZodLikeSchema<MentionInput>(parseInput)
+const record = defineZodLikeSchema<MentionRecord, DomainTableSpec<string, MentionRecord>['valueSchema']>(parseRecord)
 
 // DSH commits the resolved references immediately after their human message.
 // Only the first submission can consume an anchor from a new-chat draft.
