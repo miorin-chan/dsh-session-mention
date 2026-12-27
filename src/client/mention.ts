@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionReference, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-client-input-trigger/client'
 import type { DraftSnapshot, SessionInput } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 // Public browser entry, DSH 0.3.0-rc.4, packages/context/session-reference/src/grammar.ts.
