@@ -1,5 +1,10 @@
 # 变更日志
 
+## 0.1.3 — 2026-12-29
+
+- Adopt declarative plugin build template.
+- Wrap jump link hover styles in hover media query.
+
 ## 0.1.2 — 2026-12-28
 
 - 通过共享 HTTP 桥接库读取和保存会话之间的引用关系。
