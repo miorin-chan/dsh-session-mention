@@ -126,9 +126,12 @@ const styles = `
 .dsh-session-mention:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
 `
 
-export const inject = ['locale', 'slots', 'uiWorkspace', 'workspaces', 'uiSession', 'sessions', 'conversation']
+export const inject = [
+  'locale', 'slots', 'uiWorkspace', 'workspaces', 'uiSession', 'sessions', 'conversation',
+] satisfies (keyof Context)[]
+export type PluginContext = Pick<Context, (typeof inject)[number] | 'effect' | 'get' | 'inject'>
 
-export function apply(ctx: Context) {
+export function apply(ctx: PluginContext) {
   const labels = (lang: keyof typeof LABELS) => ({ ...LABELS[lang], ...messages[lang] })
   ctx.effect(() => ctx.locale.register(NS, {
     zh: labels('zh'), en: labels('en'), ja: labels('ja'), de: labels('de'),

@@ -5,8 +5,9 @@ import type { DraftSnapshot, SessionInput } from '@deepseek-ai/dsh-client-ui-con
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 // Public browser entry, DSH 0.3.0-rc.4, packages/context/session-reference/src/grammar.ts.
 import { encodeSessionReferenceUri, formatSessionReferenceMention } from '@deepseek-ai/dsh-session-reference/grammar'
+import type { PluginContext } from './index'
 
-type WorkspaceId = Parameters<Context['uiWorkspace']['openWorkspace']>[0]
+type WorkspaceId = Parameters<PluginContext['uiWorkspace']['openWorkspace']>[0]
 type SessionId = SessionSummary['id']
 
 export type MentionMode = 'open' | 'stay' | 'archive'
@@ -20,7 +21,7 @@ export function mentionMode(
   return event.altKey && canArchive && !event.getModifierState?.('AltGraph') ? 'archive' : 'open'
 }
 
-function append(input: SessionInput, scope: Context, source: SessionSummary) {
+function append(input: SessionInput, scope: Pick<Context, 'bail'>, source: SessionSummary) {
   const { draft, draftRev, occurrences, claim } = input.state.getSnapshot()
   const suffix = `](${encodeSessionReferenceUri(source.id)})`
   if (occurrences.some(item => item.source === 'reference' && item.appearance === 'session' && item.ref.endsWith(suffix))) return false
@@ -45,7 +46,7 @@ function append(input: SessionInput, scope: Context, source: SessionSummary) {
   return true
 }
 
-export function createMentionAction(ctx: Context, signal: AbortSignal, remember: (source: SessionId, target: SessionId, message: string) => void) {
+export function createMentionAction(ctx: PluginContext, signal: AbortSignal, remember: (source: SessionId, target: SessionId, message: string) => void) {
   // An unseen composer has no mounted persistence writer. Hold only its local
   // draft, without opening history, until the main view takes ownership.
   const drafts = new Map<SessionId, SessionReference>()

@@ -7,6 +7,7 @@ import {
   ARCHIVE_FOLLOW, ARCHIVE_READ, ARCHIVE_VIEWER_SERVICE, getArchiveOpener, requestArchive,
 } from '@miorin/dsh-session-list/archive'
 import { isListedSession } from '@miorin/dsh-session-list/catalog'
+import type { PluginContext } from './index'
 
 const empty: ReadonlySet<SessionId> = new Set()
 type Observer = { update(): void, revoke(id: SessionId): void }
@@ -26,7 +27,7 @@ export function linkDestination(id: SessionId, byId: SessionListState['byId'], a
   return { session, isArchived }
 }
 
-export function createArchiveViewer(ctx: Context, signal: AbortSignal) {
+export function createArchiveViewer(ctx: PluginContext, signal: AbortSignal) {
   let enabled = false
   const observers = new Set<Observer>()
   function setEnabled(next: boolean) {
@@ -34,7 +35,7 @@ export function createArchiveViewer(ctx: Context, signal: AbortSignal) {
     enabled = next
     for (const observer of observers) observer.update()
   }
-  ctx.inject([ARCHIVE_VIEWER_SERVICE], child => {
+  ctx.inject([ARCHIVE_VIEWER_SERVICE], (child: Pick<Context, 'get' | 'effect'>) => {
     if (signal.aborted || !getArchiveOpener(child)) return
     child.effect(() => {
       setEnabled(true)

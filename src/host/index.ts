@@ -7,7 +7,8 @@ import type { DomainTableSpec } from '@deepseek-ai/dsh-storage-domain'
 import { jsonResponse, registerFetchRoute } from '@miorin/dsh-http-bridge/host'
 import { defineZodLikeSchema } from '@miorin/dsh-plugin-knobs-ui/host'
 
-export const inject = ['connection', 'storageDomain', 'sessionQuery']
+export const inject = ['connection', 'storageDomain', 'sessionQuery'] satisfies (keyof Context)[]
+type PluginContext = Pick<Context, (typeof inject)[number] | 'effect' | 'logger' | 'on'>
 
 interface MentionAnchor {
   readonly source: string
@@ -69,7 +70,7 @@ function settlement(event: SessionEvent) {
   if (event.type === 'step/end' || event.type === 'turn/end') return { sources: new Set<string>(), time: event.time }
 }
 
-export async function apply(ctx: Context) {
+export async function apply(ctx: PluginContext) {
   const domain = await ctx.storageDomain.open({
     name: 'session_mention', version: 1, tables: { targets: { valueSchema: record } },
   })

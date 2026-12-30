@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import type { Context } from '@deepseek-ai/cordis'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Arrow, LinkStyles } from './arrow'
 import { createArchiveViewer, linkDestination } from './archives'
+import type { PluginContext } from './index'
 import { ARCHIVE_SAFE } from '@miorin/dsh-session-list/archive'
 import { fetchBridge } from '@miorin/dsh-http-bridge/client'
 
@@ -33,7 +33,7 @@ function isLink(value: unknown): value is Link {
 }
 
 // All mounted replies of one conversation share a single request and snapshot.
-export function createBacklinks(ctx: Context, signal: AbortSignal) {
+export function createBacklinks(ctx: PluginContext, signal: AbortSignal) {
   const observeArchives = createArchiveViewer(ctx, signal)
   const visible = new Map<SessionId, { links: Link[], listeners: Set<() => void>, request?: AbortController }>()
   async function load(source: SessionId) {
