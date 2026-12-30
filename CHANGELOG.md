@@ -1,5 +1,9 @@
 # 变更日志
 
+## 0.1.4 — 2026-12-30
+
+- 适配 DSH 0.4.1，更新宿主类型与安装版本范围。
+
 ## 0.1.3 — 2026-12-29
 
 - Adopt declarative plugin build template.

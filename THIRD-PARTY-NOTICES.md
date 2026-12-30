@@ -7,8 +7,8 @@ The published artifacts bundle third-party code from these packages:
 
 | Package | Version | License | Bundled in | Source |
 | --- | --- | --- | --- | --- |
-| `@deepseek-ai/dsh-session-reference` | `0.4.0-rc.1` | MIT | `client.js` | <https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/context/session-reference> |
-| `@deepseek-ai/dsh-util-crypto` | `0.4.0-rc.1` | MIT | `client.js` | <https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/util/crypto> |
+| `@deepseek-ai/dsh-session-reference` | `0.4.1-alpha.1` | MIT | `client.js` | <https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/context/session-reference> |
+| `@deepseek-ai/dsh-util-crypto` | `0.4.1-alpha.1` | MIT | `client.js` | <https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/util/crypto> |
 
 ### License Texts
 
