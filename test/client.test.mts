@@ -341,7 +341,8 @@ test('the mention plugin mounts after the viewer and releases active grants on u
   } })
   ctx.provide('uiWorkspace', { openSession: () => assert.fail('ordinary navigation') })
   ctx.provide('conversation', {})
-  const consumer = await ctx.plugin(plugin)
+  const consumer = ctx.plugin(plugin)
+  await consumer
   const { backlinks } = slots.require(userActions).options.inject()
   const archives = backlinks.observeArchives(['old'])
   const stop = archives.subscribe(() => {})
