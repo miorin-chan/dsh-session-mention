@@ -7,9 +7,9 @@ Bundle-specific rules for `@miorin/dsh-session-mention`, supplementing the enclo
 
 - Read [DESIGN.md](DESIGN.md) before changing product behavior, and index implementation notes
   and verification records in [docs/README.md](docs/README.md).
-- Screenshots are defined in `scripts/shots.mts`; refresh them with `npx @miorin/dsh-plugin-shots --write`.
+- Screenshots are defined in `scripts/shots.mts`; refresh them with `pnpm exec dsh-plugin-shots --write`.
 
 ## Build, check, and format
 
 - On checkout, follow the source build steps in [README.md](README.md), which prepare the linked packages first.
-  Run `npm test`, `npm run check`, and `npm pack --dry-run --json` to verify.
+  Run `pnpm test`, `pnpm run check`, and `pnpm pack --dry-run --json` to verify.
